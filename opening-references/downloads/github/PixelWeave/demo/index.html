@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Particle Text Core — Demo</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="scanline"></div>
+  <div class="glow glow-1"></div>
+  <div class="glow glow-2"></div>
+
+  <header class="header">
+    <h1 class="title">Particle Text Core</h1>
+    <p class="subtitle">Canvas 粒子文字 · 实时交互演示</p>
+  </header>
+
+  <main class="layout">
+    <aside class="panel">
+      <div class="panel-inner">
+        <label class="field">
+          <span class="label">动画模式</span>
+          <select id="mode-select">
+            <option value="interactive">交互散射</option>
+            <option value="stream-print">流式印刷（整句）</option>
+            <option value="live-stream" selected>实时流式（逐字）</option>
+          </select>
+        </label>
+
+        <p id="stats-display" class="stats-display stream-only"></p>
+
+        <label class="field stream-only">
+          <span class="label">发射间隔 <em id="interval-value">10</em> ms</span>
+          <input type="range" id="interval-slider" min="2" max="40" step="1" value="10" />
+        </label>
+
+        <label class="field">
+          <span class="label">文字内容</span>
+          <textarea id="text-input" rows="3" placeholder="输入文字…">HELLO WORLD</textarea>
+        </label>
+
+        <label class="field">
+          <span class="label">上传图片</span>
+          <input type="file" id="image-input" accept="image/*" />
+        </label>
+
+        <label class="field">
+          <span class="label">颗粒度 Gap <em id="gap-value">4</em></span>
+          <input type="range" id="gap-slider" min="2" max="12" step="1" value="4" />
+        </label>
+
+        <label class="field">
+          <span class="label">字号 Font Size <em id="font-value">120</em></span>
+          <input type="range" id="font-slider" min="48" max="200" step="4" value="120" />
+        </label>
+
+        <button type="button" id="refresh-btn" class="btn-primary">刷新动画</button>
+      </div>
+    </aside>
+
+    <section class="canvas-wrap">
+      <canvas id="particle-canvas"></canvas>
+      <p class="hint" id="canvas-hint">移动鼠标到画布上，粒子会被推开</p>
+    </section>
+  </main>
+
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

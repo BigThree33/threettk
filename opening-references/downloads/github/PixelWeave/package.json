@@ -1,0 +1,55 @@
+{
+  "name": "particle-text-core",
+  "version": "1.0.1",
+  "description": "Canvas particle text effects — decompose images into colored particles that assemble into interactive typography. Scatter, stream-print & live per-character modes. Zero deps, TypeScript, ESM/UMD.",
+  "main": "./dist/particle-text-core.umd.js",
+  "module": "./dist/particle-text-core.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/particle-text-core.js",
+      "require": "./dist/particle-text-core.umd.js"
+    }
+  },
+  "scripts": {
+    "dev": "vite",
+    "build:lib": "vite build --config vite.config.ts --mode lib && tsc --emitDeclarationOnly -p tsconfig.lib.json",
+    "build:demo": "vite build --config vite.config.ts --mode demo",
+    "preview": "vite preview",
+    "prepublishOnly": "npm run build:lib"
+  },
+  "files": [
+    "dist"
+  ],
+  "keywords": [
+    "canvas",
+    "particle",
+    "particle-text",
+    "text-effect",
+    "typography",
+    "particle-system",
+    "image-to-text",
+    "creative-coding",
+    "generative-art",
+    "visual-effects",
+    "html5-canvas",
+    "animation",
+    "typescript",
+    "stream-print",
+    "interactive"
+  ],
+  "author": "kokoro-ele",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kokoro-ele/PixelWeave.git"
+  },
+  "homepage": "https://kokoro-ele.github.io/PixelWeave/",
+  "bugs": {
+    "url": "https://github.com/kokoro-ele/PixelWeave/issues"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "typescript": "^5.0.0",
+    "vite": "^5.0.0"
+  }
+}
