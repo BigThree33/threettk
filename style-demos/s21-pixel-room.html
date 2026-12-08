@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>ROOM DEMO · 像素房间 3D 预览</title>
+  <style>
+    @font-face {
+      font-family: Fusion;
+      src: url('../opening-references/assets/fonts/fusion-pixel-12px-proportional-zh_hans.otf.woff2') format('woff2');
+      font-display: swap;
+    }
+    :root {
+      --bg: #0a0a14;
+      --panel: #15152b;
+      --card: #211f3f;
+      --line: #323354;
+      --mint: #4be1c3;
+      --purple: #8b7cff;
+      --yellow: #ffd23f;
+      --pink: #ff6b9d;
+      --text: #eceafc;
+      --muted: #9b9ab8;
+      --shadow: 6px 6px 0 #03030a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Fusion, "Microsoft YaHei", monospace;
+      font-size: 13px;
+      line-height: 1.75;
+      background-image: linear-gradient(#ffffff05 1px, transparent 1px), linear-gradient(90deg, #ffffff05 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 24px 40px; }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+    .chip { padding: 3px 12px; background: var(--panel); border: 2px solid var(--line); color: var(--mint); letter-spacing: 2px; }
+    .live { color: var(--pink); animation: blink 1.2s steps(1) infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+    h1 { font-size: 22px; font-weight: normal; letter-spacing: 2px; color: var(--yellow); margin-bottom: 14px; }
+    h1 span { font-size: 13px; color: var(--muted); letter-spacing: 1px; margin-left: 10px; }
+    .stage {
+      position: relative;
+      width: min(100%, calc(64vh * 16 / 9));
+      aspect-ratio: 16 / 9;
+      margin: 0 auto;
+      border: 2px solid var(--line);
+      background: var(--bg);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .stage canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; cursor: grab; touch-action: none; }
+    .stage canvas:active { cursor: grabbing; }
+    #message { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--muted); }
+    #message[hidden] { display: none; }
+    .cam { position: absolute; left: 12px; bottom: 10px; color: var(--muted); font-size: 11px; letter-spacing: 2px; pointer-events: none; }
+    .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; }
+    .group { display: flex; flex-wrap: wrap; gap: 10px; }
+    .bar button {
+      padding: 5px 16px;
+      background: var(--panel);
+      border: 2px solid var(--line);
+      box-shadow: 3px 3px 0 #03030a;
+    }
+    .bar button:hover { border-color: var(--purple); }
+    .bar button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #03030a; }
+    .bar button[aria-pressed="true"] { border-color: var(--mint); color: var(--mint); }
+    .bar button:disabled { opacity: .5; cursor: default; }
+    .caption { margin-top: 14px; padding: 10px 16px; background: var(--panel); border: 2px solid var(--line); box-shadow: var(--shadow); }
+    .caption::before { content: "▶ "; color: var(--yellow); }
+    .hint { margin-top: 10px; color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body data-action="code">
+  <div class="wrap">
+    <div class="top">
+      <span class="chip">SAVE FILE · ROOM 3D</span>
+      <span class="live">● PREVIEW</span>
+    </div>
+    <h1>我的房间<span>都市单间 · 程序员 · 一只萨摩耶</span></h1>
+
+    <div class="stage" id="stage">
+      <canvas id="room" role="img" aria-label="固定斜俯视角的像素风三维单间：床、书桌、阳台、程序员小人和一只白色萨摩耶。"></canvas>
+      <p id="message">正在布置房间…</p>
+      <span class="cam">CAM 01 / 拖动旋转 · 滚轮缩放</span>
+    </div>
+
+    <div class="bar">
+      <div class="group" role="group" aria-label="人物状态">
+        <button type="button" data-action="code" aria-pressed="true">写代码</button>
+        <button type="button" data-action="sleep" aria-pressed="false">睡觉</button>
+        <button type="button" data-action="balcony" aria-pressed="false">阳台</button>
+        <button type="button" data-action="pet" aria-pressed="false">撸狗</button>
+      </div>
+      <div class="group" role="group" aria-label="画面设置">
+        <button type="button" id="pixel-toggle" aria-pressed="true">像素颗粒：开</button>
+        <button type="button" id="motion-toggle" aria-pressed="false">暂停动态</button>
+      </div>
+    </div>
+
+    <p class="caption" id="caption" aria-live="polite"></p>
+    <p class="hint">配色取自「像素存档」：底色 #0a0a14，面板 #15152b，薄荷 #4be1c3、紫 #8b7cff、黄 #ffd23f、粉 #ff6b9d。人物和萨摩耶沿用 2D 页面里的像素形象。</p>
+  </div>
+
+  <script src="./assets/samo.js"></script>
+  <script type="module" src="./s21-pixel-room.js"></script>
+</body>
+</html>
