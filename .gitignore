@@ -1,0 +1,17 @@
+# Temporary & OS files
+.tmp-shots/
+.DS_Store
+Thumbs.db
+
+# Dependencies & build output
+node_modules/
+dist/
+build/
+.next/
+.vite/
+
+# Environment & local caches
+.env
+.env.local
+.env.*.local
+*.log
