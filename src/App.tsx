@@ -1,33 +1,39 @@
-import { useState } from 'react';
-import { DrawerModal } from './components/DrawerModal';
-import { RoomStage } from './components/RoomStage';
-import type { DrawerKey, TimeMode } from './data/profile';
+import { useEffect, useState } from 'react';
+import { V1App } from './v1/V1App';
+import { V2App } from './v2/V2App';
+
+type VersionKey = 'v1' | 'v2';
+
+function readInitialVersion(): VersionKey {
+  const params = new URLSearchParams(window.location.search);
+  const path = window.location.pathname.toLowerCase();
+  if (params.get('v') === '1' || path === '/v1' || path.startsWith('/v1/')) {
+    return 'v1';
+  }
+  return 'v2';
+}
 
 export function App() {
-  const [mode, setMode] = useState<TimeMode>('night');
-  const [activeDrawer, setActiveDrawer] = useState<DrawerKey | null>(null);
+  const [version, setVersion] = useState<VersionKey>(readInitialVersion);
 
-  const handleToggleMode = () => {
-    setMode((prev) => (prev === 'night' ? 'day' : 'night'));
+  useEffect(() => {
+    const handlePop = () => setVersion(readInitialVersion());
+    window.addEventListener('popstate', handlePop);
+    return () => window.removeEventListener('popstate', handlePop);
+  }, []);
+
+  const switchVersion = (target: VersionKey) => {
+    const nextUrl = target === 'v1' ? '/?v=1' : '/';
+    window.history.pushState({}, '', nextUrl);
+    window.scrollTo({ top: 0 });
+    setVersion(target);
   };
 
-  return (
-    <main className={`app-root mode-${mode}`}>
-      <RoomStage
-        mode={mode}
-        onToggleMode={handleToggleMode}
-        activeDrawer={activeDrawer}
-        onOpenDrawer={(key) => setActiveDrawer(key)}
-      />
+  if (version === 'v1') {
+    return <V1App onSwitchToV2={() => switchVersion('v2')} />;
+  }
 
-      <DrawerModal
-        activeDrawer={activeDrawer}
-        mode={mode}
-        onClose={() => setActiveDrawer(null)}
-        onSwitchDrawer={(key) => setActiveDrawer(key)}
-      />
-    </main>
-  );
+  return <V2App onSwitchToV1={() => switchVersion('v1')} />;
 }
 
 export default App;

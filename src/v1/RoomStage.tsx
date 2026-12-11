@@ -39,6 +39,7 @@ interface RoomStageProps {
   onToggleMode: () => void;
   activeDrawer: DrawerKey | null;
   onOpenDrawer: (key: DrawerKey) => void;
+  onSwitchVersion?: () => void;
 }
 
 const DOCK_ITEMS: { key: DrawerKey; label: string }[] = [
@@ -55,6 +56,7 @@ export function RoomStage({
   onToggleMode,
   activeDrawer,
   onOpenDrawer,
+  onSwitchVersion,
 }: RoomStageProps) {
   const scrollTrackRef = useRef<HTMLDivElement | null>(null);
   const outerFoliageRef = useRef<HTMLDivElement | null>(null);
@@ -346,6 +348,17 @@ export function RoomStage({
           </div>
 
           <div className="top-actions">
+            {onSwitchVersion && (
+              <button
+                type="button"
+                className="glass-btn"
+                onClick={onSwitchVersion}
+                title="前往第二版：3/4 立体斜角 + 活人感房间"
+              >
+                <Sparkles size={14} />
+                <span>切到 V2 立体版</span>
+              </button>
+            )}
             {!inRoom ? (
               <button
                 type="button"
@@ -411,14 +424,14 @@ export function RoomStage({
             <div ref={roomScaleRef} className="room-canvas-box">
               {/* 底层：深夜暖灯原画 */}
               <img
-                src="/assets/room-night.webp"
+                src="/assets/v1/room-night.webp"
                 alt="温暖厚涂插画个人房间（深夜暖灯）"
                 className="room-art-img"
                 draggable={false}
               />
               {/* 叠层：像素级对齐的清晨暖阳原画，点击台灯平滑交叉淡入 */}
               <img
-                src="/assets/room-day.webp"
+                src="/assets/v1/room-day.webp"
                 alt="温暖厚涂插画个人房间（清晨暖阳）"
                 className={`room-art-img room-art-day ${mode === 'day' ? 'is-visible' : ''}`}
                 draggable={false}
@@ -540,7 +553,7 @@ export function RoomStage({
             aria-hidden="true"
           >
             <img
-              src="/assets/window-frame.webp"
+              src="/assets/v1/window-frame.webp"
               alt=""
               className="window-frame-img"
               draggable={false}
