@@ -69,6 +69,9 @@ export function V2RoomStage({
   const scrollTrackRef = useRef<HTMLDivElement | null>(null);
   const outerFoliageRef = useRef<HTMLDivElement | null>(null);
   const windowLayerRef = useRef<HTMLDivElement | null>(null);
+  const leftCurtainRef = useRef<HTMLImageElement | null>(null);
+  const rightCurtainRef = useRef<HTMLImageElement | null>(null);
+  const slitGlowRef = useRef<HTMLDivElement | null>(null);
   const roomScaleRef = useRef<HTMLDivElement | null>(null);
   const introHudRef = useRef<HTMLDivElement | null>(null);
 
@@ -142,6 +145,9 @@ export function V2RoomStage({
         !scrollTrackRef.current ||
         !outerFoliageRef.current ||
         !windowLayerRef.current ||
+        !leftCurtainRef.current ||
+        !rightCurtainRef.current ||
+        !slitGlowRef.current ||
         !roomScaleRef.current ||
         !introHudRef.current
       ) {
@@ -153,44 +159,108 @@ export function V2RoomStage({
           trigger: scrollTrackRef.current,
           start: 'top top',
           end: 'bottom bottom',
-          scrub: 0.65,
+          scrub: 0.72,
           onUpdate: (self) => {
             setScrollProgress(self.progress);
-            setInRoom(self.progress >= 0.88);
+            setInRoom(self.progress >= 0.9);
           },
         },
       });
 
+      // 开场诗意标语：随窗帘刚掀开便优雅退场，把舞台留给暖光画面
       tl.to(
         introHudRef.current,
-        { opacity: 0, y: -26, duration: 0.28, ease: 'power2.out' },
+        { opacity: 0, y: -24, duration: 0.22, ease: 'power2.out' },
         0,
       );
 
+      // 缝隙暖光辉光：随着窗帘拉开自然消融进室内真实暖光
+      tl.fromTo(
+        slitGlowRef.current,
+        { opacity: 0.9, scaleX: 1 },
+        { opacity: 0, scaleX: 2.2, duration: 0.34, ease: 'power1.out' },
+        0.04,
+      );
+
+      // 第一幕（0% -> 44%）：左右手绘亚麻窗帘从「仅露一条缝」优雅向两侧拉开并自然收褶
+      tl.fromTo(
+        leftCurtainRef.current,
+        { xPercent: -17, scaleX: 1, skewX: 0 },
+        { xPercent: -82, scaleX: 0.62, duration: 0.44, ease: 'power2.inOut' },
+        0,
+      );
+      tl.to(
+        leftCurtainRef.current,
+        { skewX: 2.2, duration: 0.2, ease: 'sine.out' },
+        0.02,
+      );
+      tl.to(
+        leftCurtainRef.current,
+        { skewX: 0, duration: 0.22, ease: 'sine.inOut' },
+        0.22,
+      );
+
+      tl.fromTo(
+        rightCurtainRef.current,
+        { xPercent: 17, scaleX: 1, skewX: 0 },
+        { xPercent: 82, scaleX: 0.62, duration: 0.44, ease: 'power2.inOut' },
+        0,
+      );
+      tl.to(
+        rightCurtainRef.current,
+        { skewX: -2.2, duration: 0.2, ease: 'sine.out' },
+        0.02,
+      );
+      tl.to(
+        rightCurtainRef.current,
+        { skewX: 0, duration: 0.22, ease: 'sine.inOut' },
+        0.22,
+      );
+
+      // 最外层夜色树影：前半段轻缓前倾，随后加速向四周退散拉出浅景深
       tl.fromTo(
         outerFoliageRef.current,
         { scale: 1, opacity: 0.92 },
-        { scale: 2.95, opacity: 0, duration: 0.56, ease: 'power2.in' },
+        { scale: 1.09, opacity: 0.88, duration: 0.26, ease: 'power1.out' },
         0,
       );
+      tl.to(
+        outerFoliageRef.current,
+        { scale: 3.05, opacity: 0, duration: 0.44, ease: 'power2.in' },
+        0.26,
+      );
 
+      // 第二幕（黄金重叠交接）：
+      // 0% -> 30% 墙面与木窗框极克制前倾靠近（scale 1 -> 1.11），不抢窗帘拉开的焦点
+      // 30% -> 88% 当窗帘拉开至 ~70% 时，窗框无缝接力加速放大穿入房间（scale 1.11 -> 3.45）
       tl.fromTo(
         windowLayerRef.current,
-        { scale: 1.02, opacity: 1 },
-        { scale: 3.3, duration: 0.82, ease: 'power2.inOut' },
+        { scale: 1.01, opacity: 1 },
+        { scale: 1.11, duration: 0.3, ease: 'power1.out' },
         0,
       );
       tl.to(
         windowLayerRef.current,
-        { opacity: 0, duration: 0.24, ease: 'power1.out' },
-        0.64,
+        { scale: 3.45, duration: 0.58, ease: 'power2.inOut' },
+        0.3,
+      );
+      tl.to(
+        windowLayerRef.current,
+        { opacity: 0, duration: 0.2, ease: 'power1.out' },
+        0.72,
       );
 
+      // 室内斜角书房主体：伴随掀帘由暗转亮、伴随穿窗平滑推至 100% 完整定格
       tl.fromTo(
         roomScaleRef.current,
-        { scale: 0.88, filter: 'brightness(0.9)' },
-        { scale: 1, filter: 'brightness(1)', duration: 0.92, ease: 'power2.out' },
+        { scale: 0.84, filter: 'brightness(0.78)' },
+        { scale: 0.9, filter: 'brightness(0.95)', duration: 0.42, ease: 'power1.out' },
         0,
+      );
+      tl.to(
+        roomScaleRef.current,
+        { scale: 1, filter: 'brightness(1)', duration: 0.52, ease: 'power2.out' },
+        0.42,
       );
     }, scrollTrackRef);
 
@@ -683,21 +753,43 @@ export function V2RoomStage({
           {/* 远景与空气氛围画布：夜晚斜雨 + 光尘 / 清晨丁达尔体积光束 */}
           <V2AtmosphereCanvas mode={mode} active={inRoom} />
 
-          {/* 开场穿窗前景层 2：V2 专属胡桃木绿萝窗框 + 纱帘 */}
+          {/* 开场穿窗前景层 2：木窗框 + 绿萝（上层）与独立可拉开手绘亚麻双窗帘（内槽层） */}
           <div
             ref={windowLayerRef}
             className="v2-window-foreground"
             style={{
-              pointerEvents: scrollProgress > 0.72 ? 'none' : 'auto',
+              pointerEvents: scrollProgress > 0.78 ? 'none' : 'auto',
             }}
             aria-hidden="true"
           >
-            <img
-              src="/assets/v2/window-frame.webp"
-              alt=""
-              className="v2-window-frame-img"
-              draggable={false}
-            />
+            <div className="v2-window-rig-box">
+              {/* 窗洞裁切内槽：两片饱满手绘亚麻窗帘只在此内框内向两侧丝滑拉开 */}
+              <div className="v2-curtain-clip-box">
+                <div ref={slitGlowRef} className="v2-slit-warm-glow" />
+                <img
+                  ref={leftCurtainRef}
+                  src="/assets/v2/curtain-left.webp"
+                  alt=""
+                  className="v2-curtain-panel v2-curtain-left"
+                  draggable={false}
+                />
+                <img
+                  ref={rightCurtainRef}
+                  src="/assets/v2/curtain-right.webp"
+                  alt=""
+                  className="v2-curtain-panel v2-curtain-right"
+                  draggable={false}
+                />
+              </div>
+
+              {/* 上层外墙 + 手绘胡桃木窗框 + 绿萝垂藤 */}
+              <img
+                src="/assets/v2/window-frame.webp"
+                alt=""
+                className="v2-window-frame-img"
+                draggable={false}
+              />
+            </div>
           </div>
 
           {/* 开场穿窗前景层 1：最外层雨夜树影剪影 */}
@@ -733,14 +825,14 @@ export function V2RoomStage({
 
           <div className="v2-intro-bottom">
             <p className="v2-intro-sub">
-              {PROFILE_DATA.owner.title} · 滚轮穿窗入室，体验立体景深与活态彩蛋
+              {PROFILE_DATA.owner.title} · 向下滚动拉开窗帘，穿窗入室
             </p>
             <button
               type="button"
               className="v2-scroll-cue"
               onClick={scrollToRoom}
             >
-              <span>向下滚动穿窗进入</span>
+              <span>滚动拉开窗帘进入</span>
               <ChevronDown size={16} className="v2-bounce-y" />
             </button>
           </div>
