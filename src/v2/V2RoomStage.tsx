@@ -23,7 +23,11 @@ import {
 } from '../data/profile';
 import { lofiAudio } from '../utils/lofiAudio';
 import { V2AtmosphereCanvas } from './V2AtmosphereCanvas';
-import { V2_ROOM_HOTSPOTS, type V2HotspotConfig } from './v2Hotspots';
+import {
+  V2_ROOM_HOTSPOTS,
+  computeSafeHotspotRadii,
+  type V2HotspotConfig,
+} from './v2Hotspots';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -59,6 +63,18 @@ function formatNowClock(): string {
   return `${hh}:${mm}`;
 }
 
+function getInitialCanvasSize(): { width: number; height: number } {
+  if (typeof window === 'undefined') {
+    return { width: 1440, height: 810 };
+  }
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  return {
+    width: Math.max(vw, vh * (16 / 9)),
+    height: Math.max(vh, vw * (9 / 16)),
+  };
+}
+
 export function V2RoomStage({
   mode,
   onToggleMode,
@@ -90,6 +106,9 @@ export function V2RoomStage({
   const [samoyedHearts, setSamoyedHearts] = useState<number[]>([]);
   const [bubbles, setBubbles] = useState<FloatingBubble[]>([]);
   const [clockText, setClockText] = useState<string>(formatNowClock);
+  const [canvasSize, setCanvasSize] = useState<{ width: number; height: number }>(
+    getInitialCanvasSize,
+  );
 
   const bubbleIdRef = useRef(0);
   const samoyedIdxRef = useRef(0);
@@ -105,6 +124,35 @@ export function V2RoomStage({
     },
     [],
   );
+
+  // 监听 16:9 房间画布实际像素尺寸，动态计算互不冲突的圆形热区半径
+  useEffect(() => {
+    const el = roomScaleRef.current;
+    if (!el) return;
+
+    const updateSize = () => {
+      const width = el.offsetWidth;
+      const height = el.offsetHeight;
+      if (width > 0 && height > 0) {
+        setCanvasSize((prev) =>
+          Math.abs(prev.width - width) < 1 && Math.abs(prev.height - height) < 1
+            ? prev
+            : { width, height },
+        );
+      }
+    };
+
+    updateSize();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(updateSize);
+      observer.observe(el);
+      return () => observer.disconnect();
+    }
+
+    window.addEventListener('resize', updateSize);
+    return () => window.removeEventListener('resize', updateSize);
+  }, []);
 
   // 房间真实时钟同步
   useEffect(() => {
@@ -455,6 +503,11 @@ export function V2RoomStage({
     [hoveredId],
   );
 
+  const hotspotRadii = useMemo(
+    () => computeSafeHotspotRadii(V2_ROOM_HOTSPOTS, canvasSize.width, canvasSize.height),
+    [canvasSize.width, canvasSize.height],
+  );
+
   return (
     <div ref={scrollTrackRef} className="v2-scroll-track">
       <div className={`v2-viewport-stage ${mode === 'day' ? 'is-day' : 'is-night'}`}>
@@ -656,6 +709,8 @@ export function V2RoomStage({
                   {V2_ROOM_HOTSPOTS.map((spot) => {
                     const isHovered = hoveredId === spot.id;
                     const isEgg = spot.kind === 'egg';
+                    const radius = hotspotRadii[spot.id] ?? spot.hitRadius;
+                    const diameter = radius * 2;
                     return (
                       <button
                         key={spot.id}
@@ -666,15 +721,15 @@ export function V2RoomStage({
                         style={{
                           left: `${spot.x}%`,
                           top: `${spot.y}%`,
-                          width: `${spot.w}%`,
-                          height: `${spot.h}%`,
+                          width: `${diameter}px`,
+                          height: `${diameter}px`,
                         }}
                         onClick={() => handleHotspotClick(spot)}
                         onMouseEnter={() => setHoveredId(spot.id)}
                         onMouseLeave={() =>
                           setHoveredId((prev) => (prev === spot.id ? null : prev))
                         }
-                        aria-label={`${spot.objectName}：${spot.label}`}
+                        aria-label={`${spot.label}：${spot.tooltipDesc}`}
                       >
                         <span className="v2-beacon">
                           <span className="v2-beacon-ring" />
@@ -682,7 +737,7 @@ export function V2RoomStage({
                         </span>
                         <span className="v2-tooltip">
                           <span className="v2-tip-title">{spot.label}</span>
-                          <span className="v2-tip-sub">{spot.objectName}</span>
+                          <span className="v2-tip-sub">{spot.tooltipDesc}</span>
                         </span>
                       </button>
                     );
@@ -844,8 +899,8 @@ export function V2RoomStage({
             <Sparkles size={13} />
             <span>
               {hoveredSpot
-                ? `${hoveredSpot.objectName} · ${hoveredSpot.hint}`
-                : '点击物品镜头将推近展开抽屉 · 试试点台灯、咖啡机、黑胶唱机或叫醒萨摩耶'}
+                ? `${hoveredSpot.label} · ${hoveredSpot.hint}`
+                : '点击房间里的高光点展开介绍 · 也可以点一点氛围彩蛋'}
             </span>
           </div>
 

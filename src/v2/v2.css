@@ -977,48 +977,77 @@ a {
   position: absolute;
   transform: translate(-50%, -50%);
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: 16px;
+  border: none;
+  border-radius: 50%;
   padding: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background-color 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .v2-hotspot:hover,
-.v2-hotspot:focus-visible {
+.v2-hotspot:focus-visible,
+.v2-hotspot.is-hovered {
   outline: none;
-  background: radial-gradient(
-    ellipse at center,
-    rgba(255, 224, 166, 0.16) 0%,
-    rgba(255, 224, 166, 0.03) 72%,
-    transparent 100%
-  );
-  border-color: rgba(255, 228, 178, 0.36);
-  box-shadow: 0 0 28px rgba(246, 196, 120, 0.18);
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  z-index: 25;
 }
 
 .v2-beacon {
   position: relative;
   width: 18px;
   height: 18px;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   transition: transform 0.25s ease, opacity 0.3s ease;
 }
 
+.v2-beacon::before {
+  content: '';
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 214, 138, 0.42) 0%,
+    rgba(255, 214, 138, 0.14) 45%,
+    rgba(255, 214, 138, 0) 72%
+  );
+  opacity: 0;
+  transform: scale(0.7);
+  pointer-events: none;
+  transition: opacity 0.24s ease, transform 0.24s ease;
+}
+
 .v2-hotspot.is-subtle .v2-beacon {
   opacity: 0;
 }
 
-.v2-hotspot.is-subtle:hover .v2-beacon {
+.v2-hotspot.is-subtle:hover .v2-beacon,
+.v2-hotspot.is-subtle:focus-visible .v2-beacon {
   opacity: 1;
 }
 
-.v2-hotspot:hover .v2-beacon {
-  transform: scale(1.22);
+.v2-hotspot:hover .v2-beacon,
+.v2-hotspot:focus-visible .v2-beacon {
+  transform: scale(1.26);
+}
+
+.v2-hotspot:hover .v2-beacon::before,
+.v2-hotspot:focus-visible .v2-beacon::before {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.v2-hotspot:focus-visible .v2-beacon {
+  outline: 2px solid rgba(255, 226, 168, 0.85);
+  outline-offset: 4px;
 }
 
 .v2-beacon-core {
@@ -1028,6 +1057,13 @@ a {
   background: #ffe6b6;
   border: 1.5px solid rgba(52, 31, 14, 0.72);
   box-shadow: 0 0 12px rgba(255, 206, 118, 0.95);
+  transition: box-shadow 0.24s ease, background-color 0.24s ease;
+}
+
+.v2-hotspot:hover .v2-beacon-core,
+.v2-hotspot:focus-visible .v2-beacon-core {
+  background: #fff4d8;
+  box-shadow: 0 0 18px 3px rgba(255, 214, 136, 0.98);
 }
 
 .v2-hotspot.is-egg .v2-beacon-core {
@@ -1035,6 +1071,12 @@ a {
   height: 8px;
   background: #ffd3b6;
   box-shadow: 0 0 11px rgba(255, 177, 134, 0.92);
+}
+
+.v2-hotspot.is-egg:hover .v2-beacon-core,
+.v2-hotspot.is-egg:focus-visible .v2-beacon-core {
+  background: #ffe9d6;
+  box-shadow: 0 0 18px 3px rgba(255, 189, 146, 0.96);
 }
 
 .v2-beacon-ring {
