@@ -22,6 +22,7 @@ import {
   Sunset,
 } from 'lucide-react';
 import { PROFILE_DATA } from '../../data/profile';
+import { createV3ImgFallbackHandler, getV3AssetUrl, useAssetTier } from '../../utils/hdMedia';
 import type {
   DayPhase,
   DayPhaseSetting,
@@ -131,6 +132,7 @@ export function V3RoomStage({
   onSfx,
   onUnlockAudio,
 }: V3RoomStageProps) {
+  const assetTier = useAssetTier();
   const scrollTrackRef = useRef<HTMLDivElement | null>(null);
   const outerFoliageRef = useRef<HTMLDivElement | null>(null);
   const windowLayerRef = useRef<HTMLDivElement | null>(null);
@@ -1000,9 +1002,27 @@ export function V3RoomStage({
               className={`v3-fg-foliage ${inRoom && !activePanel ? 'is-visible' : ''} is-${phase}`}
               aria-hidden="true"
             >
-              <img src="/assets/v3/foliage-left.webp" alt="" className="v3-fg-vine-left" draggable={false} />
-              <img src="/assets/v3/foliage-right.webp" alt="" className="v3-fg-vine-right" draggable={false} />
-              <img src="/assets/v3/foliage-monstera.webp" alt="" className="v3-fg-monstera" draggable={false} />
+              <img
+                src={getV3AssetUrl('foliage-left.webp', assetTier)}
+                onError={createV3ImgFallbackHandler('foliage-left.webp')}
+                alt=""
+                className="v3-fg-vine-left"
+                draggable={false}
+              />
+              <img
+                src={getV3AssetUrl('foliage-right.webp', assetTier)}
+                onError={createV3ImgFallbackHandler('foliage-right.webp')}
+                alt=""
+                className="v3-fg-vine-right"
+                draggable={false}
+              />
+              <img
+                src={getV3AssetUrl('foliage-monstera.webp', assetTier)}
+                onError={createV3ImgFallbackHandler('foliage-monstera.webp')}
+                alt=""
+                className="v3-fg-monstera"
+                draggable={false}
+              />
             </div>
           </div>
 
@@ -1025,21 +1045,24 @@ export function V3RoomStage({
                 <div ref={slitGlowRef} className="v3-slit-warm-glow" />
                 <img
                   ref={leftCurtainRef}
-                  src="/assets/v3/curtain-left.webp"
+                  src={getV3AssetUrl('curtain-left.webp', assetTier)}
+                  onError={createV3ImgFallbackHandler('curtain-left.webp')}
                   alt=""
                   className="v3-curtain-panel v3-curtain-left"
                   draggable={false}
                 />
                 <img
                   ref={rightCurtainRef}
-                  src="/assets/v3/curtain-right.webp"
+                  src={getV3AssetUrl('curtain-right.webp', assetTier)}
+                  onError={createV3ImgFallbackHandler('curtain-right.webp')}
                   alt=""
                   className="v3-curtain-panel v3-curtain-right"
                   draggable={false}
                 />
               </div>
               <img
-                src="/assets/v3/window-frame.webp"
+                src={getV3AssetUrl('window-frame.webp', assetTier)}
+                onError={createV3ImgFallbackHandler('window-frame.webp')}
                 alt=""
                 className="v3-window-frame-img"
                 draggable={false}
@@ -1049,8 +1072,20 @@ export function V3RoomStage({
 
           {/* 开场最外层夜色树影 */}
           <div ref={outerFoliageRef} className="v3-outer-foliage" aria-hidden="true">
-            <img src="/assets/v3/foliage-left.webp" alt="" className="v3-outer-vine-l" draggable={false} />
-            <img src="/assets/v3/foliage-right.webp" alt="" className="v3-outer-vine-r" draggable={false} />
+            <img
+              src={getV3AssetUrl('foliage-left.webp', assetTier)}
+              onError={createV3ImgFallbackHandler('foliage-left.webp')}
+              alt=""
+              className="v3-outer-vine-l"
+              draggable={false}
+            />
+            <img
+              src={getV3AssetUrl('foliage-right.webp', assetTier)}
+              onError={createV3ImgFallbackHandler('foliage-right.webp')}
+              alt=""
+              className="v3-outer-vine-r"
+              draggable={false}
+            />
           </div>
         </div>
 

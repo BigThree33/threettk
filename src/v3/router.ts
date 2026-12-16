@@ -49,13 +49,21 @@ export function routeToPath(route: AppRoute): string {
 }
 
 export function pushAppRoute(route: AppRoute, replace = false): void {
-  const nextPath = routeToPath(route);
+  const basePath = routeToPath(route);
+  const existing = new URLSearchParams(window.location.search);
+  const preserved = new URLSearchParams();
+  for (const key of ['hd', 'quality']) {
+    const val = existing.get(key);
+    if (val) preserved.set(key, val);
+  }
+  const qs = preserved.toString();
+  const nextUrl = qs ? `${basePath}?${qs}` : basePath;
   const current = window.location.pathname + window.location.search;
-  if (current === nextPath) return;
+  if (current === nextUrl) return;
   if (replace) {
-    window.history.replaceState({}, '', nextPath);
+    window.history.replaceState({}, '', nextUrl);
   } else {
-    window.history.pushState({}, '', nextPath);
+    window.history.pushState({}, '', nextUrl);
   }
 }
 

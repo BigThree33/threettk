@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Command, Disc3, Eye, EyeOff, LampDesk, Terminal } from 'lucide-react';
+import { createV3ImgFallbackHandler, getV3AssetUrl, useAssetTier } from '../../utils/hdMedia';
 import type { DayPhase, LightState, PanelKey, RecordId } from '../types';
 import { DESK_HOTSPOTS, type DeskActionId, type DeskHotspot } from './deskHotspots';
 import { getCursorCss } from './roomHotspots';
@@ -44,6 +45,7 @@ export function DeskStage({
   onOpenCommand,
   onSfx,
 }: DeskStageProps) {
+  const assetTier = useAssetTier();
   const [hoveredId, setHoveredId] = useState<DeskActionId | null>(null);
   const [chainPulling, setChainPulling] = useState(false);
   const [typingFlash, setTypingFlash] = useState(false);
@@ -170,9 +172,16 @@ export function DeskStage({
       {/* 正视 16:9 书桌画布 */}
       <div className="v3-desk-stage-wrap">
         <div ref={tiltRef} className="v3-desk-canvas-box">
-          <img src="/assets/v3/desk-night.webp" alt="书桌正视特写（雨夜）" className="v3-desk-img" draggable={false} />
           <img
-            src="/assets/v3/desk-day.webp"
+            src={getV3AssetUrl('desk-night.webp', assetTier)}
+            onError={createV3ImgFallbackHandler('desk-night.webp')}
+            alt="书桌正视特写（雨夜）"
+            className="v3-desk-img"
+            draggable={false}
+          />
+          <img
+            src={getV3AssetUrl('desk-day.webp', assetTier)}
+            onError={createV3ImgFallbackHandler('desk-day.webp')}
             alt="书桌正视特写（清晨）"
             className="v3-desk-img v3-desk-img-day"
             style={{ opacity: phase === 'day' ? 1 : phase === 'dusk' ? 0.42 : 0 }}

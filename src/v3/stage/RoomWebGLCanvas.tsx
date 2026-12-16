@@ -1,4 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import {
+  createV3ImgFallbackHandler,
+  getV3AssetUrl,
+  getV3Fallback1kUrl,
+  useAssetTier,
+  type AssetTier,
+} from '../../utils/hdMedia';
 import type { DayPhase, LightState, Weather } from '../types';
 
 export interface RoomWebGLProps {
@@ -299,14 +306,23 @@ void main() {
 }
 `;
 
-const ASSETS = [
-  '/assets/v3/room-night.webp',
-  '/assets/v3/room-day.webp',
-  '/assets/v3/room-night-awake.webp',
-  '/assets/v3/room-day-awake.webp',
-  '/assets/v3/room-depth.webp',
-  '/assets/v3/window-mask.webp',
+const ASSET_FILES = [
+  'room-night.webp',
+  'room-day.webp',
+  'room-night-awake.webp',
+  'room-day-awake.webp',
+  'room-depth.webp',
+  'window-mask.webp',
 ] as const;
+
+interface WebGLSession {
+  gl: WebGLRenderingContext;
+  textures: WebGLTexture[];
+  maxTexSize: number;
+  resize: () => void;
+  markTextureLoaded: (unit: number) => void;
+  destroyed: boolean;
+}
 
 function phaseToNumber(p: DayPhase): number {
   if (p === 'night') return 0;
@@ -343,9 +359,13 @@ export function RoomWebGLCanvas({
   lightningTrigger,
   active,
 }: RoomWebGLProps) {
+  const assetTier = useAssetTier();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const sessionRef = useRef<WebGLSession | null>(null);
+  const loadedTierRef = useRef<AssetTier | null>(null);
   const [fallback, setFallback] = useState(false);
   const [ready, setReady] = useState(false);
+  const [effectiveTier, setEffectiveTier] = useState<AssetTier>(assetTier);
 
   // 最新目标参数存进 ref，避免重启 WebGL 上下文
   const targetsRef = useRef({
@@ -423,13 +443,12 @@ export function RoomWebGLCanvas({
     gl.enableVertexAttribArray(locPos);
     gl.vertexAttribPointer(locPos, 2, gl.FLOAT, false, 0, 0);
 
-    // 预分配 6 张纹理（1x1 占位像素，图片加载完即刻上传）
+    // 预分配 6 张纹理（1x1 占位像素，图片加载完即刻热上传）
     const texUniformNames = ['uNight', 'uDay', 'uNightAwake', 'uDayAwake', 'uDepth', 'uWinMask'];
     const textures: WebGLTexture[] = [];
-    let cancelled = false;
-    let loadedCount = 0;
+    const loadedUnits = new Set<number>();
 
-    ASSETS.forEach((src, unit) => {
+    ASSET_FILES.forEach((_file, unit) => {
       const tex = gl.createTexture()!;
       textures.push(tex);
       gl.activeTexture(gl.TEXTURE0 + unit);
@@ -438,24 +457,24 @@ export function RoomWebGLCanvas({
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      const placeholder = unit === 4 ? new Uint8Array([128, 128, 128, 255]) : unit === 5 ? new Uint8Array([0, 0, 0, 255]) : new Uint8Array([22, 18, 16, 255]);
+      const placeholder =
+        unit === 4
+          ? new Uint8Array([128, 128, 128, 255])
+          : unit === 5
+            ? new Uint8Array([0, 0, 0, 255])
+            : new Uint8Array([22, 18, 16, 255]);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, placeholder);
       gl.uniform1i(gl.getUniformLocation(prog, texUniformNames[unit]), unit);
-
-      const img = new Image();
-      img.decoding = 'async';
-      img.onload = () => {
-        if (cancelled) return;
-        gl.activeTexture(gl.TEXTURE0 + unit);
-        gl.bindTexture(gl.TEXTURE_2D, tex);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-        loadedCount += 1;
-        if (loadedCount >= 2) {
-          setReady(true);
-        }
-      };
-      img.src = src;
     });
+
+    const markTextureLoaded = (unit: number) => {
+      loadedUnits.add(unit);
+      if (loadedUnits.size >= 2) {
+        setReady(true);
+      }
+    };
+
+    const maxTexSize = Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) || 2048;
 
     const u = {
       time: gl.getUniformLocation(prog, 'uTime'),
@@ -489,6 +508,18 @@ export function RoomWebGLCanvas({
 
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
     ro?.observe(canvas);
+    window.addEventListener('resize', resize, { passive: true });
+
+    const session: WebGLSession = {
+      gl,
+      textures,
+      maxTexSize,
+      resize,
+      markTextureLoaded,
+      destroyed: false,
+    };
+    sessionRef.current = session;
+    loadedTierRef.current = null;
 
     // 平滑插值状态
     const cur = {
@@ -538,7 +569,7 @@ export function RoomWebGLCanvas({
       const lVal = lightningValRef.current;
       const flash = lVal > 0.01 ? Math.pow(lVal, 2.0) * (0.7 + 0.3 * Math.sin(lVal * 34.0)) : 0;
 
-      if (loadedCount > 0) {
+      if (loadedUnits.size > 0) {
         gl.uniform1f(u.time, reducedMotion ? 0 : t);
         gl.uniform2f(u.mouse, cur.mx, cur.my);
         gl.uniform2f(u.cursorUv, cur.cux, cur.cuy);
@@ -561,8 +592,11 @@ export function RoomWebGLCanvas({
     raf = window.requestAnimationFrame(tick);
 
     return () => {
-      cancelled = true;
+      session.destroyed = true;
+      sessionRef.current = null;
+      loadedTierRef.current = null;
       window.cancelAnimationFrame(raf);
+      window.removeEventListener('resize', resize);
       ro?.disconnect();
       textures.forEach((tex) => gl.deleteTexture(tex));
       gl.deleteBuffer(buf);
@@ -572,14 +606,64 @@ export function RoomWebGLCanvas({
     };
   }, [pointerRef, audioEnergyRef]);
 
+  // 高清屏自动加载并无感热替换 2K / 1K WebGL 纹理（不重建 WebGL 上下文，零黑屏闪烁）
+  useEffect(() => {
+    const session = sessionRef.current;
+    if (!session || session.destroyed) return;
+
+    const targetTier: AssetTier = assetTier === '2k' && session.maxTexSize >= 2688 ? '2k' : '1k';
+    setEffectiveTier(targetTier);
+    session.resize();
+
+    if (loadedTierRef.current === targetTier) return;
+
+    let cancelled = false;
+    const { gl, textures, markTextureLoaded } = session;
+
+    ASSET_FILES.forEach((file, unit) => {
+      const img = new Image();
+      img.decoding = 'async';
+      let triedFallback = false;
+
+      img.onload = () => {
+        if (cancelled || session.destroyed) return;
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, textures[unit]);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        markTextureLoaded(unit);
+      };
+
+      img.onerror = () => {
+        if (cancelled || session.destroyed || triedFallback || targetTier === '1k') return;
+        triedFallback = true;
+        img.src = getV3Fallback1kUrl(file);
+      };
+
+      img.src = getV3AssetUrl(file, targetTier);
+    });
+
+    loadedTierRef.current = targetTier;
+
+    return () => {
+      cancelled = true;
+    };
+  }, [assetTier]);
+
   if (fallback) {
-    const nightSrc = samoyedAwake ? '/assets/v3/room-night-awake.webp' : '/assets/v3/room-night.webp';
-    const daySrc = samoyedAwake ? '/assets/v3/room-day-awake.webp' : '/assets/v3/room-day.webp';
+    const nightFile = samoyedAwake ? 'room-night-awake.webp' : 'room-night.webp';
+    const dayFile = samoyedAwake ? 'room-day-awake.webp' : 'room-day.webp';
     return (
-      <div className="v3-webgl-fallback">
-        <img src={nightSrc} alt="3/4 斜角温暖书房（深夜）" className="v3-fallback-img" draggable={false} />
+      <div className="v3-webgl-fallback" data-asset-tier={assetTier}>
         <img
-          src={daySrc}
+          src={getV3AssetUrl(nightFile, assetTier)}
+          onError={createV3ImgFallbackHandler(nightFile)}
+          alt="3/4 斜角温暖书房（深夜）"
+          className="v3-fallback-img"
+          draggable={false}
+        />
+        <img
+          src={getV3AssetUrl(dayFile, assetTier)}
+          onError={createV3ImgFallbackHandler(dayFile)}
           alt="3/4 斜角温暖书房（清晨）"
           className="v3-fallback-img"
           style={{ opacity: phase === 'day' ? 1 : phase === 'dusk' ? 0.45 : 0 }}
@@ -593,6 +677,7 @@ export function RoomWebGLCanvas({
     <canvas
       ref={canvasRef}
       className="v3-room-webgl"
+      data-asset-tier={effectiveTier}
       style={{ opacity: ready ? 1 : 0, transition: 'opacity 0.35s ease' }}
       aria-hidden="true"
     />

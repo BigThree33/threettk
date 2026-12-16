@@ -125,6 +125,20 @@ a {
   background: url('/assets/v3/room-night.webp') center / 100% 100% no-repeat;
 }
 
+@media (min-resolution: 1.5dppx), (min-width: 1680px) {
+  .v3-room-canvas-box {
+    background-image: url('/assets/v3/2k/room-night.webp');
+  }
+}
+
+html[data-asset-tier='2k'] .v3-room-canvas-box {
+  background-image: url('/assets/v3/2k/room-night.webp');
+}
+
+html[data-asset-tier='1k'] .v3-room-canvas-box {
+  background-image: url('/assets/v3/room-night.webp');
+}
+
 .v3-room-webgl,
 .v3-webgl-fallback,
 .v3-fallback-img {
