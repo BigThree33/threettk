@@ -22,7 +22,13 @@ import {
   Sunset,
 } from 'lucide-react';
 import { PROFILE_DATA } from '../../data/profile';
-import { createV3ImgFallbackHandler, getV3AssetUrl, useAssetTier } from '../../utils/hdMedia';
+import {
+  createV3ImgFallbackHandler,
+  getV3AssetUrl,
+  getV3Fallback1kUrl,
+  useAssetTier,
+  type AssetTier,
+} from '../../utils/hdMedia';
 import type {
   DayPhase,
   DayPhaseSetting,
@@ -79,8 +85,40 @@ export interface V3RoomStageProps {
   onOpenMixer: () => void;
   onOpenCommand: () => void;
   onSwitchVersion?: (v: 'v1' | 'v2') => void;
+  onIntroReady?: () => void;
   onSfx: (name: string) => void;
   onUnlockAudio: () => void;
+}
+
+/** 预加载并离屏解码单张开场关键图（2K 失败自动降级 1K），用于原子同步显影 */
+function decodeV3Asset(filename: string, tier: AssetTier): Promise<void> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.decoding = 'async';
+    let triedFallback = false;
+
+    const finish = () => {
+      if (typeof img.decode === 'function') {
+        img.decode().then(() => resolve(), () => resolve());
+      } else {
+        resolve();
+      }
+    };
+
+    img.onload = finish;
+    img.onerror = () => {
+      if (!triedFallback && tier === '2k') {
+        triedFallback = true;
+        img.src = getV3Fallback1kUrl(filename);
+        return;
+      }
+      resolve();
+    };
+    img.src = getV3AssetUrl(filename, tier);
+    if (img.complete && img.naturalWidth > 0) {
+      finish();
+    }
+  });
 }
 
 const DOCK_ITEMS: { key: PanelKey; label: string }[] = [
@@ -129,6 +167,7 @@ export function V3RoomStage({
   onOpenMixer,
   onOpenCommand,
   onSwitchVersion,
+  onIntroReady,
   onSfx,
   onUnlockAudio,
 }: V3RoomStageProps) {
@@ -137,7 +176,7 @@ export function V3RoomStage({
   const outerFoliageRef = useRef<HTMLDivElement | null>(null);
   const windowLayerRef = useRef<HTMLDivElement | null>(null);
   const leftCurtainRef = useRef<HTMLImageElement | null>(null);
-  const rightCurtainRef = useRef<HTMLImageElement | null>(null);
+  const rightCurtainRef = useRef<HTMLDivElement | null>(null);
   const slitGlowRef = useRef<HTMLDivElement | null>(null);
   const roomScaleRef = useRef<HTMLDivElement | null>(null);
   const introHudRef = useRef<HTMLDivElement | null>(null);
@@ -154,6 +193,8 @@ export function V3RoomStage({
 
   const [scrollProgress, setScrollProgress] = useState(skipIntroInitially ? 1 : 0);
   const [inRoom, setInRoom] = useState(skipIntroInitially);
+  const [introAssetsReady, setIntroAssetsReady] = useState(skipIntroInitially);
+  const introNotifiedRef = useRef(skipIntroInitially);
   const [hoveredId, setHoveredId] = useState<RoomActionId | null>(null);
   const [samoyedAwake, setSamoyedAwake] = useState(false);
   const [samoyedHearts, setSamoyedHearts] = useState<number[]>([]);
@@ -180,6 +221,42 @@ export function V3RoomStage({
     },
     [],
   );
+
+  // 开场核心资产（墙壁窗框 + 窗帘）原子解码完成后再统一显现，彻底消除首屏半边窗帘/缺墙
+  useEffect(() => {
+    if (skipIntroInitially) {
+      setIntroAssetsReady(true);
+      if (!introNotifiedRef.current) {
+        introNotifiedRef.current = true;
+        onIntroReady?.();
+      }
+      return;
+    }
+
+    let cancelled = false;
+    const markReady = () => {
+      if (cancelled) return;
+      setIntroAssetsReady(true);
+      if (!introNotifiedRef.current) {
+        introNotifiedRef.current = true;
+        onIntroReady?.();
+      }
+    };
+
+    const safetyTimer = window.setTimeout(markReady, 6000);
+    Promise.all([
+      decodeV3Asset('window-frame.webp', assetTier),
+      decodeV3Asset('curtain-left.webp', assetTier),
+    ]).then(() => {
+      window.clearTimeout(safetyTimer);
+      markReady();
+    });
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(safetyTimer);
+    };
+  }, [assetTier, skipIntroInitially, onIntroReady]);
 
   // 萨摩耶偶尔打盹 zZ 轻气泡（醒着时不冒）
   useEffect(() => {
@@ -786,7 +863,7 @@ export function V3RoomStage({
         </header>
 
         {/* 核心 2.5D WebGL 立体舞台 */}
-        <div className="v3-stage-centerer">
+        <div className={`v3-stage-centerer ${introAssetsReady ? 'is-ready' : 'is-intro-loading'}`}>
           <div ref={cameraFocusRef} className="v3-camera-focus-wrap">
             <div ref={panWrapRef} className="v3-pan-wrap">
               <div ref={roomScaleRef} className="v3-room-canvas-box">
@@ -800,6 +877,7 @@ export function V3RoomStage({
                   audioEnergyRef={audioEnergyRef}
                   lightningTrigger={lightningTrigger}
                   active={inRoom && !hiddenByDesk}
+                  deferSecondary={!introAssetsReady && !inRoom && !skipIntroInitially}
                 />
 
                 {/* 斜角透视匹配：显示器微屏实时时间 + 音频频谱 */}
@@ -996,40 +1074,46 @@ export function V3RoomStage({
               </div>
             </div>
 
-            {/* 真·手绘虚化前景绿植层（左上/右上垂藤 + 右下龟背竹，2.2x 深度视差 + 微风摇曳） */}
-            <div
-              ref={fgFoliageRef}
-              className={`v3-fg-foliage ${inRoom && !activePanel ? 'is-visible' : ''} is-${phase}`}
-              aria-hidden="true"
-            >
-              <img
-                src={getV3AssetUrl('foliage-left.webp', assetTier)}
-                onError={createV3ImgFallbackHandler('foliage-left.webp')}
-                alt=""
-                className="v3-fg-vine-left"
-                draggable={false}
-              />
-              <img
-                src={getV3AssetUrl('foliage-right.webp', assetTier)}
-                onError={createV3ImgFallbackHandler('foliage-right.webp')}
-                alt=""
-                className="v3-fg-vine-right"
-                draggable={false}
-              />
-              <img
-                src={getV3AssetUrl('foliage-monstera.webp', assetTier)}
-                onError={createV3ImgFallbackHandler('foliage-monstera.webp')}
-                alt=""
-                className="v3-fg-monstera"
-                draggable={false}
-              />
-            </div>
+            {/* 真·手绘虚化前景绿植层（左上/右上垂藤 + 右下龟背竹，开场完成后再挂入避免与窗框抢带宽） */}
+            {(introAssetsReady || inRoom) && (
+              <div
+                ref={fgFoliageRef}
+                className={`v3-fg-foliage ${inRoom && !activePanel ? 'is-visible' : ''} is-${phase}`}
+                aria-hidden="true"
+              >
+                <img
+                  src={getV3AssetUrl('foliage-left.webp', assetTier)}
+                  onError={createV3ImgFallbackHandler('foliage-left.webp')}
+                  alt=""
+                  className="v3-fg-vine-left"
+                  decoding="async"
+                  draggable={false}
+                />
+                <img
+                  src={getV3AssetUrl('foliage-right.webp', assetTier)}
+                  onError={createV3ImgFallbackHandler('foliage-right.webp')}
+                  alt=""
+                  className="v3-fg-vine-right"
+                  decoding="async"
+                  draggable={false}
+                />
+                <img
+                  src={getV3AssetUrl('foliage-monstera.webp', assetTier)}
+                  onError={createV3ImgFallbackHandler('foliage-monstera.webp')}
+                  alt=""
+                  className="v3-fg-monstera"
+                  decoding="async"
+                  fetchPriority="low"
+                  draggable={false}
+                />
+              </div>
+            )}
           </div>
 
           {/* 室内空气微光浮尘（纯室内尘埃，零穿帮） */}
           <DustOverlay phase={phase} active={inRoom && !hiddenByDesk} />
 
-          {/* 开场穿窗前景层：木窗框 + 可滚轮也可直接手拽拉开的手绘亚麻窗帘 */}
+          {/* 开场穿窗前景层：木窗框 + 可滚轮也可直接手拽拉开的手绘亚麻窗帘（右帘镜像复用左帘，省 150KB 且严格同步就绪） */}
           <div
             ref={windowLayerRef}
             className={`v3-window-foreground ${draggingCurtain ? 'is-dragging' : ''}`}
@@ -1049,22 +1133,29 @@ export function V3RoomStage({
                   onError={createV3ImgFallbackHandler('curtain-left.webp')}
                   alt=""
                   className="v3-curtain-panel v3-curtain-left"
+                  fetchPriority="high"
+                  decoding="async"
                   draggable={false}
                 />
-                <img
-                  ref={rightCurtainRef}
-                  src={getV3AssetUrl('curtain-right.webp', assetTier)}
-                  onError={createV3ImgFallbackHandler('curtain-right.webp')}
-                  alt=""
-                  className="v3-curtain-panel v3-curtain-right"
-                  draggable={false}
-                />
+                <div ref={rightCurtainRef} className="v3-curtain-panel v3-curtain-right">
+                  <img
+                    src={getV3AssetUrl('curtain-left.webp', assetTier)}
+                    onError={createV3ImgFallbackHandler('curtain-left.webp')}
+                    alt=""
+                    className="v3-curtain-mirror-img"
+                    fetchPriority="high"
+                    decoding="async"
+                    draggable={false}
+                  />
+                </div>
               </div>
               <img
                 src={getV3AssetUrl('window-frame.webp', assetTier)}
                 onError={createV3ImgFallbackHandler('window-frame.webp')}
                 alt=""
                 className="v3-window-frame-img"
+                fetchPriority="high"
+                decoding="async"
                 draggable={false}
               />
             </div>

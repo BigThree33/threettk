@@ -22,6 +22,8 @@ export interface RoomWebGLProps {
   lightningTrigger: number;
   /** 是否在房间内激活视差与动态 */
   active: boolean;
+  /** 开场墙壁/窗帘未就绪前，延后非首屏纹理加载避免抢占带宽 */
+  deferSecondary?: boolean;
 }
 
 const VERT_SRC = `
@@ -59,6 +61,9 @@ uniform float uFloor;       // 0..1 右侧落地灯
 uniform float uLightning;   // 0..1 窗外雷电瞬时闪光
 uniform float uAudio;       // 0..1 音乐实时能量
 uniform float uParallaxAmt; // 视差强度（降低动画模式或未入室时衰减）
+uniform float uNightReady;  // 0/1 夜间底图是否已就绪
+uniform float uDayReady;    // 0/1 白天底图是否已就绪
+uniform float uAwakeReady;  // 0/1 萨摩耶清醒局部贴图是否已就绪
 
 float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -130,17 +135,31 @@ void main() {
   float breath = sin(uTime * 1.65) * 0.0018 * dogBreathMask;
   vec2 sampledUv = uv + vec2(0.0, breath);
 
-  // 4. 采样昼/夜与萨摩耶清醒态
+  // 4. 采样昼/夜底图与萨摩耶局部清醒补丁（UV 对应 [168..476, 528..744] / [1344, 756]）
   vec3 nightSleep = texture2D(uNight, sampledUv).rgb;
-  vec3 nightAwake = texture2D(uNightAwake, sampledUv).rgb;
   vec3 daySleep = texture2D(uDay, sampledUv).rgb;
-  vec3 dayAwake = texture2D(uDayAwake, sampledUv).rgb;
 
-  vec3 nightCol = mix(nightSleep, nightAwake, uAwake);
-  vec3 dayCol = mix(daySleep, dayAwake, uAwake);
+  vec3 nightCol = nightSleep;
+  vec3 dayCol = daySleep;
+  if (uAwake * uAwakeReady > 0.001) {
+    vec2 pMin = vec2(0.125, 0.6984127);
+    vec2 pMax = vec2(0.35416667, 0.98412698);
+    if (sampledUv.x > pMin.x && sampledUv.x < pMax.x && sampledUv.y > pMin.y && sampledUv.y < pMax.y) {
+      vec2 pUv = (sampledUv - pMin) / (pMax - pMin);
+      vec2 edge = smoothstep(vec2(0.0), vec2(0.015), pUv) * smoothstep(vec2(1.0), vec2(0.985), pUv);
+      float pMask = edge.x * edge.y * uAwake * uAwakeReady;
+      nightCol = mix(nightSleep, texture2D(uNightAwake, pUv).rgb, pMask);
+      dayCol = mix(daySleep, texture2D(uDayAwake, pUv).rgb, pMask);
+    }
+  }
 
-  // 5. 昼 / 黄昏 / 深夜连续过渡
+  // 5. 昼 / 黄昏 / 深夜连续过渡（任一底图尚未上传时自动回落到已就绪底图，避免首帧闪暗）
   float dayMix = smoothstep(0.18, 0.88, uPhase);
+  if (uDayReady < 0.5 && uNightReady > 0.5) {
+    dayMix = 0.0;
+  } else if (uNightReady < 0.5 && uDayReady > 0.5) {
+    dayMix = 1.0;
+  }
   float duskFactor = 1.0 - abs(uPhase - 0.5) * 2.0;
   duskFactor = smoothstep(0.0, 1.0, clamp(duskFactor, 0.0, 1.0));
   float nightness = clamp(1.0 - uPhase * 1.15, 0.0, 1.0);
@@ -309,19 +328,50 @@ void main() {
 const ASSET_FILES = [
   'room-night.webp',
   'room-day.webp',
-  'room-night-awake.webp',
-  'room-day-awake.webp',
+  'samoyed-night-awake.webp',
+  'samoyed-day-awake.webp',
   'room-depth.webp',
   'window-mask.webp',
 ] as const;
 
+type DecodedTexSource = ImageBitmap | HTMLImageElement;
+
+interface PendingUpload {
+  unit: number;
+  source: DecodedTexSource;
+  close?: () => void;
+}
+
 interface WebGLSession {
   gl: WebGLRenderingContext;
   textures: WebGLTexture[];
+  loadedUnits: Set<number>;
+  requestedUnits: Set<number>;
+  uploadQueue: PendingUpload[];
   maxTexSize: number;
   resize: () => void;
-  markTextureLoaded: (unit: number) => void;
+  enqueueUpload: (item: PendingUpload) => void;
   destroyed: boolean;
+}
+
+async function decodeTextureBitmap(url: string): Promise<{ source: DecodedTexSource; close?: () => void }> {
+  if (typeof createImageBitmap === 'function' && typeof fetch === 'function') {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const blob = await res.blob();
+    const bitmap = await createImageBitmap(blob);
+    return {
+      source: bitmap,
+      close: () => bitmap.close(),
+    };
+  }
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => resolve({ source: img });
+    img.onerror = () => reject(new Error(`Failed to load ${url}`));
+    img.src = url;
+  });
 }
 
 function phaseToNumber(p: DayPhase): number {
@@ -358,11 +408,13 @@ export function RoomWebGLCanvas({
   audioEnergyRef,
   lightningTrigger,
   active,
+  deferSecondary = false,
 }: RoomWebGLProps) {
   const assetTier = useAssetTier();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sessionRef = useRef<WebGLSession | null>(null);
   const loadedTierRef = useRef<AssetTier | null>(null);
+  const loadGenRef = useRef(0);
   const [fallback, setFallback] = useState(false);
   const [ready, setReady] = useState(false);
   const [effectiveTier, setEffectiveTier] = useState<AssetTier>(assetTier);
@@ -447,6 +499,8 @@ export function RoomWebGLCanvas({
     const texUniformNames = ['uNight', 'uDay', 'uNightAwake', 'uDayAwake', 'uDepth', 'uWinMask'];
     const textures: WebGLTexture[] = [];
     const loadedUnits = new Set<number>();
+    const requestedUnits = new Set<number>();
+    const uploadQueue: PendingUpload[] = [];
 
     ASSET_FILES.forEach((_file, unit) => {
       const tex = gl.createTexture()!;
@@ -467,10 +521,14 @@ export function RoomWebGLCanvas({
       gl.uniform1i(gl.getUniformLocation(prog, texUniformNames[unit]), unit);
     });
 
-    const markTextureLoaded = (unit: number) => {
-      loadedUnits.add(unit);
-      if (loadedUnits.size >= 2) {
-        setReady(true);
+    const enqueueUpload = (item: PendingUpload) => {
+      // 如果同一纹理单元已有旧的待上传项，释放旧 bitmap 并保留最新
+      const idx = uploadQueue.findIndex((q) => q.unit === item.unit);
+      if (idx >= 0) {
+        uploadQueue[idx].close?.();
+        uploadQueue[idx] = item;
+      } else {
+        uploadQueue.push(item);
       }
     };
 
@@ -490,6 +548,9 @@ export function RoomWebGLCanvas({
       lightning: gl.getUniformLocation(prog, 'uLightning'),
       audio: gl.getUniformLocation(prog, 'uAudio'),
       parallaxAmt: gl.getUniformLocation(prog, 'uParallaxAmt'),
+      nightReady: gl.getUniformLocation(prog, 'uNightReady'),
+      dayReady: gl.getUniformLocation(prog, 'uDayReady'),
+      awakeReady: gl.getUniformLocation(prog, 'uAwakeReady'),
     };
 
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -513,9 +574,12 @@ export function RoomWebGLCanvas({
     const session: WebGLSession = {
       gl,
       textures,
+      loadedUnits,
+      requestedUnits,
+      uploadQueue,
       maxTexSize,
       resize,
-      markTextureLoaded,
+      enqueueUpload,
       destroyed: false,
     };
     sessionRef.current = session;
@@ -569,7 +633,27 @@ export function RoomWebGLCanvas({
       const lVal = lightningValRef.current;
       const flash = lVal > 0.01 ? Math.pow(lVal, 2.0) * (0.7 + 0.3 * Math.sin(lVal * 34.0)) : 0;
 
-      if (loadedUnits.size > 0) {
+      // 逐帧错峰上传离屏解码完成的纹理（每帧最多上传 1 张，避免首屏主线程与显存尖峰卡顿）
+      if (uploadQueue.length > 0) {
+        const next = uploadQueue.shift()!;
+        gl.activeTexture(gl.TEXTURE0 + next.unit);
+        gl.bindTexture(gl.TEXTURE_2D, textures[next.unit]);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, next.source);
+        next.close?.();
+        loadedUnits.add(next.unit);
+        if (next.unit === 0 || next.unit === 1) {
+          setReady(true);
+        }
+      }
+
+      if (loadedUnits.has(0) || loadedUnits.has(1)) {
+        const hasNight = loadedUnits.has(0) ? 1 : 0;
+        const hasDay = loadedUnits.has(1) ? 1 : 0;
+        const hasAwake =
+          (loadedUnits.has(2) && (cur.phase < 0.5 || loadedUnits.has(3))) ||
+          (loadedUnits.has(3) && cur.phase >= 0.5)
+            ? 1
+            : 0;
         gl.uniform1f(u.time, reducedMotion ? 0 : t);
         gl.uniform2f(u.mouse, cur.mx, cur.my);
         gl.uniform2f(u.cursorUv, cur.cux, cur.cuy);
@@ -583,6 +667,9 @@ export function RoomWebGLCanvas({
         gl.uniform1f(u.lightning, flash);
         gl.uniform1f(u.audio, audioEnergyRef.current);
         gl.uniform1f(u.parallaxAmt, reducedMotion ? 0.15 : cur.parallax);
+        gl.uniform1f(u.nightReady, hasNight);
+        gl.uniform1f(u.dayReady, hasDay);
+        gl.uniform1f(u.awakeReady, hasAwake);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
 
@@ -595,6 +682,9 @@ export function RoomWebGLCanvas({
       session.destroyed = true;
       sessionRef.current = null;
       loadedTierRef.current = null;
+      while (uploadQueue.length > 0) {
+        uploadQueue.pop()?.close?.();
+      }
       window.cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
       ro?.disconnect();
@@ -606,7 +696,9 @@ export function RoomWebGLCanvas({
     };
   }, [pointerRef, audioEnergyRef]);
 
-  // 高清屏自动加载并无感热替换 2K / 1K WebGL 纹理（不重建 WebGL 上下文，零黑屏闪烁）
+  // 分级按需加载 + 离屏解码 2K / 1K WebGL 纹理：
+  // - 开场阶段仅加载当前时段底图（1 张），绝不与墙壁/窗帘抢带宽
+  // - 开场核心图就绪后立即后台错峰预热深度图、窗玻璃遮罩、另一时段底图与轻量萨摩耶局部补丁
   useEffect(() => {
     const session = sessionRef.current;
     if (!session || session.destroyed) return;
@@ -615,39 +707,51 @@ export function RoomWebGLCanvas({
     setEffectiveTier(targetTier);
     session.resize();
 
-    if (loadedTierRef.current === targetTier) return;
+    if (loadedTierRef.current !== targetTier) {
+      loadedTierRef.current = targetTier;
+      loadGenRef.current += 1;
+      session.requestedUnits.clear();
+    }
 
-    let cancelled = false;
-    const { gl, textures, markTextureLoaded } = session;
+    const gen = loadGenRef.current;
+    const primaryUnit = phase === 'day' ? 1 : 0;
+    const otherBaseUnit = primaryUnit === 0 ? 1 : 0;
 
-    ASSET_FILES.forEach((file, unit) => {
-      const img = new Image();
-      img.decoding = 'async';
-      let triedFallback = false;
+    // 决定本轮需要触发加载的纹理单元（按优先级排序）
+    const unitsToLoad: number[] = [primaryUnit];
+    if (samoyedAwake) {
+      unitsToLoad.push(phase === 'day' ? 3 : 2);
+    }
+    if (!deferSecondary) {
+      unitsToLoad.push(4, 5, otherBaseUnit, 2, 3);
+    }
 
-      img.onload = () => {
-        if (cancelled || session.destroyed) return;
-        gl.activeTexture(gl.TEXTURE0 + unit);
-        gl.bindTexture(gl.TEXTURE_2D, textures[unit]);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-        markTextureLoaded(unit);
-      };
+    unitsToLoad.forEach((unit) => {
+      if (session.requestedUnits.has(unit)) return;
+      session.requestedUnits.add(unit);
+      const file = ASSET_FILES[unit];
+      const primaryUrl = getV3AssetUrl(file, targetTier);
 
-      img.onerror = () => {
-        if (cancelled || session.destroyed || triedFallback || targetTier === '1k') return;
-        triedFallback = true;
-        img.src = getV3Fallback1kUrl(file);
-      };
-
-      img.src = getV3AssetUrl(file, targetTier);
+      decodeTextureBitmap(primaryUrl)
+        .catch(() => {
+          if (targetTier === '1k') throw new Error('1k load failed');
+          return decodeTextureBitmap(getV3Fallback1kUrl(file));
+        })
+        .then((decoded) => {
+          if (session.destroyed || loadGenRef.current !== gen) {
+            decoded.close?.();
+            return;
+          }
+          session.enqueueUpload({ unit, ...decoded });
+        })
+        .catch(() => {
+          // 加载异常时允许后续重试
+          if (loadGenRef.current === gen) {
+            session.requestedUnits.delete(unit);
+          }
+        });
     });
-
-    loadedTierRef.current = targetTier;
-
-    return () => {
-      cancelled = true;
-    };
-  }, [assetTier]);
+  }, [assetTier, phase, samoyedAwake, deferSecondary]);
 
   if (fallback) {
     const nightFile = samoyedAwake ? 'room-night-awake.webp' : 'room-night.webp';

@@ -302,6 +302,17 @@ async function main() {
     .webp({ quality: 90, effort: 5 })
     .toFile(path.join(OUT, 'room-day-awake.webp'));
 
+  // 局部 2K 萨摩耶清醒补丁（616×432，UV 对应 [168..476, 528..744] / [1344, 756]），WebGL 仅采样该区域，省 ~1MB 流量
+  const patchRect = { left: 336, top: 1056, width: 616, height: 432 };
+  await sharp(nightAwake, { raw: { width: W, height: H, channels: 3 } })
+    .extract(patchRect)
+    .webp({ quality: 90, effort: 5 })
+    .toFile(path.join(OUT, 'samoyed-night-awake.webp'));
+  await sharp(dayAwake, { raw: { width: W, height: H, channels: 3 } })
+    .extract(patchRect)
+    .webp({ quality: 90, effort: 5 })
+    .toFile(path.join(OUT, 'samoyed-day-awake.webp'));
+
   // 3. 2K 深度图与窗玻璃遮罩（从原深度图平滑 2× 派生，保持与 2K 原画四格玻璃严丝合缝）
   const depth = await sharp(DEPTH_SRC)
     .resize(W, H, { kernel: 'lanczos3', fit: 'fill' })

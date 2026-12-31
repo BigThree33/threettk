@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Command, Disc3, Eye, EyeOff, LampDesk, Terminal } from 'lucide-react';
 import { createV3ImgFallbackHandler, getV3AssetUrl, useAssetTier } from '../../utils/hdMedia';
+import { getAllPosts } from '../content/blog';
 import type { DayPhase, LightState, PanelKey, RecordId } from '../types';
 import { DESK_HOTSPOTS, type DeskActionId, type DeskHotspot } from './deskHotspots';
 import { getCursorCss } from './roomHotspots';
@@ -10,7 +11,7 @@ export interface DeskStageProps {
   lights: LightState;
   music: RecordId | null;
   clockText: string;
-  postCount: number;
+  postCount?: number;
   eqBars: number[];
   showHints: boolean;
   onToggleHints: () => void;
@@ -34,7 +35,7 @@ export function DeskStage({
   lights,
   music,
   clockText,
-  postCount,
+  postCount: postCountProp,
   eqBars,
   showHints,
   onToggleHints,
@@ -46,6 +47,7 @@ export function DeskStage({
   onSfx,
 }: DeskStageProps) {
   const assetTier = useAssetTier();
+  const postCount = useMemo(() => postCountProp ?? getAllPosts().length, [postCountProp]);
   const [hoveredId, setHoveredId] = useState<DeskActionId | null>(null);
   const [chainPulling, setChainPulling] = useState(false);
   const [typingFlash, setTypingFlash] = useState(false);

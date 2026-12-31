@@ -8,12 +8,50 @@
       name="description"
       content="推窗而入，欢迎来到我的个人房间——探索代表作品、技术栈、经历与生活片段。"
     />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      (function () {
+        var path = (location.pathname || '/').toLowerCase();
+        var params = new URLSearchParams(location.search);
+        var v = params.get('v');
+        if (v === '1' || v === '2' || path !== '/') return;
+        var raw = (params.get('hd') || params.get('quality') || '').trim().toLowerCase();
+        var tier = '1k';
+        if (raw === '2k' || raw === 'hd' || raw === '1' || raw === 'true') {
+          tier = '2k';
+        } else if (raw === '1k' || raw === 'sd' || raw === '0' || raw === 'false') {
+          tier = '1k';
+        } else if (!(navigator.connection && navigator.connection.saveData)) {
+          var dpr = Math.max(1, window.devicePixelRatio || 1);
+          var stageW = Math.max(window.innerWidth, window.innerHeight * (16 / 9));
+          if (dpr >= 1.5 || stageW * dpr >= 1680) tier = '2k';
+        }
+        var base = tier === '2k' ? '/assets/v3/2k/' : '/assets/v3/';
+        ['window-frame.webp', 'curtain-left.webp'].forEach(function (file) {
+          var link = document.createElement('link');
+          link.rel = 'preload';
+          link.as = 'image';
+          link.type = 'image/webp';
+          link.href = base + file;
+          link.setAttribute('fetchpriority', 'high');
+          document.head.appendChild(link);
+        });
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
   </head>
   <body>
     <div id="root"></div>

@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
-import { V1App } from './v1/V1App';
-import { V2App } from './v2/V2App';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { V3App } from './v3/V3App';
+
+const V1App = lazy(() => import('./v1/V1App').then((m) => ({ default: m.V1App })));
+const V2App = lazy(() => import('./v2/V2App').then((m) => ({ default: m.V2App })));
 
 type VersionKey = 'v1' | 'v2' | 'v3';
 
@@ -36,7 +37,7 @@ export function App() {
 
   if (version === 'v1') {
     return (
-      <>
+      <Suspense fallback={null}>
         <V1App onSwitchToV2={() => switchVersion('v2')} />
         <button
           type="button"
@@ -59,13 +60,13 @@ export function App() {
         >
           ← 返回 V3 活态书房
         </button>
-      </>
+      </Suspense>
     );
   }
 
   if (version === 'v2') {
     return (
-      <>
+      <Suspense fallback={null}>
         <V2App onSwitchToV1={() => switchVersion('v1')} />
         <button
           type="button"
@@ -88,7 +89,7 @@ export function App() {
         >
           ← 返回 V3 活态书房
         </button>
-      </>
+      </Suspense>
     );
   }
 

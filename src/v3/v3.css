@@ -90,6 +90,12 @@ a {
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  opacity: 1;
+  transition: opacity 0.28s ease-out;
+}
+
+.v3-stage-centerer.is-intro-loading {
+  opacity: 0;
 }
 
 .v3-camera-focus-wrap {
@@ -122,21 +128,7 @@ a {
   flex-shrink: 0;
   transform-origin: 50% 49.5%;
   will-change: transform, filter;
-  background: url('/assets/v3/room-night.webp') center / 100% 100% no-repeat;
-}
-
-@media (min-resolution: 1.5dppx), (min-width: 1680px) {
-  .v3-room-canvas-box {
-    background-image: url('/assets/v3/2k/room-night.webp');
-  }
-}
-
-html[data-asset-tier='2k'] .v3-room-canvas-box {
-  background-image: url('/assets/v3/2k/room-night.webp');
-}
-
-html[data-asset-tier='1k'] .v3-room-canvas-box {
-  background-image: url('/assets/v3/room-night.webp');
+  background: #161210;
 }
 
 .v3-room-webgl,
@@ -845,6 +837,15 @@ html[data-asset-tier='1k'] .v3-room-canvas-box {
 .v3-curtain-right {
   right: 0;
   transform-origin: right top;
+}
+
+.v3-curtain-mirror-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: fill;
+  transform: scaleX(-1);
+  pointer-events: none;
 }
 
 .v3-window-frame-img {

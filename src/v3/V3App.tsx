@@ -1,11 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { ambient, type MixChannel, type SfxName } from './audio/ambientEngine';
-import { getAllPosts } from './content/blog';
-import { CommandPalette, PanelHost } from './panels';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { ambient, type MixChannel, type SfxName } from './audio/ambientProxy';
 import { parseRouteFromLocation, pushAppRoute, resolveAutoPhase } from './router';
-import { DeskStage } from './stage/DeskStage';
 import { V3RoomStage } from './stage/V3RoomStage';
-import { VinylMixerPopover } from './stage/VinylMixerPopover';
 import type {
   AppRoute,
   DayPhase,
@@ -18,6 +14,15 @@ import type {
   Weather,
 } from './types';
 import './v3.css';
+
+const DeskStage = lazy(() => import('./stage/DeskStage').then((m) => ({ default: m.DeskStage })));
+const VinylMixerPopover = lazy(() =>
+  import('./stage/VinylMixerPopover').then((m) => ({ default: m.VinylMixerPopover })),
+);
+const PanelHost = lazy(() => import('./panels/PanelHost').then((m) => ({ default: m.PanelHost })));
+const CommandPalette = lazy(() =>
+  import('./panels/CommandPalette').then((m) => ({ default: m.CommandPalette })),
+);
 
 interface V3AppProps {
   onSwitchVersion?: (version: 'v1' | 'v2') => void;
@@ -51,8 +56,6 @@ function formatClock(): string {
   return `${hh}:${mm}`;
 }
 
-const INITIAL_POST_COUNT = getAllPosts().length;
-
 export function V3App({ onSwitchVersion }: V3AppProps) {
   const initialRoute = useMemo(() => parseRouteFromLocation(), []);
   const skipIntroInitially = useMemo(
@@ -74,6 +77,9 @@ export function V3App({ onSwitchVersion }: V3AppProps) {
   });
   const [mixerOpen, setMixerOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [hasOpenedPanel, setHasOpenedPanel] = useState(() => Boolean(initialRoute.panel));
+  const [hasOpenedMixer, setHasOpenedMixer] = useState(false);
+  const [hasOpenedCmd, setHasOpenedCmd] = useState(false);
   const [showHints, setShowHints] = useState(false);
   const [clockText, setClockText] = useState<string>(formatClock);
   const [lightningTrigger, setLightningTrigger] = useState(0);
@@ -153,7 +159,9 @@ export function V3App({ onSwitchVersion }: V3AppProps) {
   // 浏览器前进 / 后退同步 URL ↔ AppRoute
   useEffect(() => {
     const onPop = () => {
-      setRoute(parseRouteFromLocation());
+      const next = parseRouteFromLocation();
+      if (next.panel) setHasOpenedPanel(true);
+      setRoute(next);
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -162,6 +170,10 @@ export function V3App({ onSwitchVersion }: V3AppProps) {
   // 首次交互自动解锁 Web Audio
   const unlockAudio = useCallback(() => {
     ambient.unlock();
+  }, []);
+
+  const handleIntroReady = useCallback(() => {
+    ambient.preload();
   }, []);
 
   const playSfx = useCallback((name: string) => {
@@ -174,6 +186,7 @@ export function V3App({ onSwitchVersion }: V3AppProps) {
 
   // 路由导航
   const navigate = useCallback((next: AppRoute) => {
+    if (next.panel) setHasOpenedPanel(true);
     setRoute(next);
     pushAppRoute(next);
   }, []);
@@ -181,6 +194,7 @@ export function V3App({ onSwitchVersion }: V3AppProps) {
   const openPanel = useCallback((panel: PanelKey, slug?: string) => {
     ambient.unlock();
     setMixerOpen(false);
+    setHasOpenedPanel(true);
     setRoute((prev) => {
       const next: AppRoute = { scene: prev.scene, panel: { panel, slug } };
       pushAppRoute(next);
@@ -283,6 +297,7 @@ export function V3App({ onSwitchVersion }: V3AppProps) {
         e.preventDefault();
         ambient.unlock();
         ambient.sfx('uiTick');
+        setHasOpenedCmd(true);
         setCmdOpen((v) => !v);
         return;
       }
@@ -327,7 +342,10 @@ export function V3App({ onSwitchVersion }: V3AppProps) {
       cycleFairy: handleCycleFairy,
       toggleFloorLamp: handleToggleFloorLamp,
       playRecord: handlePlayRecord,
-      openCommandPalette: () => setCmdOpen(true),
+      openCommandPalette: () => {
+        setHasOpenedCmd(true);
+        setCmdOpen(true);
+      },
     }),
     [
       navigate,
@@ -374,82 +392,100 @@ export function V3App({ onSwitchVersion }: V3AppProps) {
         onOpenMixer={() => {
           unlockAudio();
           playSfx('uiTick');
+          setHasOpenedMixer(true);
           setMixerOpen((v) => !v);
         }}
         onOpenCommand={() => {
           unlockAudio();
           playSfx('uiTick');
+          setHasOpenedCmd(true);
           setCmdOpen(true);
         }}
         onSwitchVersion={onSwitchVersion}
+        onIntroReady={handleIntroReady}
         onSfx={playSfx}
         onUnlockAudio={unlockAudio}
       />
 
       {route.scene === 'desk' && (
-        <DeskStage
-          phase={phase}
-          lights={lights}
-          music={audioSnap.music}
-          clockText={clockText}
-          postCount={INITIAL_POST_COUNT}
-          eqBars={eqBars}
-          showHints={showHints}
-          onToggleHints={() => {
-            unlockAudio();
-            playSfx('uiTick');
-            setShowHints((v) => !v);
-          }}
-          onBackToRoom={() => {
-            playSfx('whoosh');
-            goScene('room');
-          }}
-          onOpenPanel={openPanel}
-          onToggleLamp={handleToggleLamp}
-          onOpenMixer={() => {
-            unlockAudio();
-            playSfx('uiTick');
-            setMixerOpen((v) => !v);
-          }}
-          onOpenCommand={() => {
-            unlockAudio();
-            playSfx('uiTick');
-            setCmdOpen(true);
-          }}
-          onSfx={playSfx}
-        />
+        <Suspense fallback={null}>
+          <DeskStage
+            phase={phase}
+            lights={lights}
+            music={audioSnap.music}
+            clockText={clockText}
+            eqBars={eqBars}
+            showHints={showHints}
+            onToggleHints={() => {
+              unlockAudio();
+              playSfx('uiTick');
+              setShowHints((v) => !v);
+            }}
+            onBackToRoom={() => {
+              playSfx('whoosh');
+              goScene('room');
+            }}
+            onOpenPanel={openPanel}
+            onToggleLamp={handleToggleLamp}
+            onOpenMixer={() => {
+              unlockAudio();
+              playSfx('uiTick');
+              setHasOpenedMixer(true);
+              setMixerOpen((v) => !v);
+            }}
+            onOpenCommand={() => {
+              unlockAudio();
+              playSfx('uiTick');
+              setHasOpenedCmd(true);
+              setCmdOpen(true);
+            }}
+            onSfx={playSfx}
+          />
+        </Suspense>
       )}
 
-      <VinylMixerPopover
-        open={mixerOpen}
-        onClose={() => setMixerOpen(false)}
-        music={audioSnap.music}
-        onSelectRecord={handlePlayRecord}
-        volumes={audioSnap.volumes}
-        onVolumeChange={handleVolumeChange}
-        weather={weather}
-        onWeatherChange={handleSetWeather}
-        phaseSetting={phaseSetting}
-        onPhaseChange={handleSetPhase}
-      />
+      {(hasOpenedMixer || mixerOpen) && (
+        <Suspense fallback={null}>
+          <VinylMixerPopover
+            open={mixerOpen}
+            onClose={() => setMixerOpen(false)}
+            music={audioSnap.music}
+            onSelectRecord={handlePlayRecord}
+            volumes={audioSnap.volumes}
+            onVolumeChange={handleVolumeChange}
+            weather={weather}
+            onWeatherChange={handleSetWeather}
+            phaseSetting={phaseSetting}
+            onPhaseChange={handleSetPhase}
+          />
+        </Suspense>
+      )}
 
-      <PanelHost
-        route={route.panel}
-        phase={phase}
-        actions={actions}
-        musicPlaying={audioSnap.music}
-        onSfx={playSfx}
-      />
+      {(hasOpenedPanel || route.panel) && (
+        <Suspense fallback={null}>
+          <PanelHost
+            route={route.panel}
+            phase={phase}
+            actions={actions}
+            musicPlaying={audioSnap.music}
+            onSfx={playSfx}
+          />
+        </Suspense>
+      )}
 
-      <CommandPalette
-        open={cmdOpen}
-        onClose={() => setCmdOpen(false)}
-        actions={actions}
-        scene={route.scene}
-        phase={phase}
-        musicPlaying={audioSnap.music}
-        onSfx={playSfx}
-      />
+      {(hasOpenedCmd || cmdOpen) && (
+        <Suspense fallback={null}>
+          <CommandPalette
+            open={cmdOpen}
+            onClose={() => setCmdOpen(false)}
+            actions={actions}
+            scene={route.scene}
+            phase={phase}
+            musicPlaying={audioSnap.music}
+            onSfx={playSfx}
+          />
+        </Suspense>
+      )}
     </main>
   );
 }

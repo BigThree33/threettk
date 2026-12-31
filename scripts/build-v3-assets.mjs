@@ -117,6 +117,17 @@ async function main() {
   await sharp(nightAwake, { raw: { width: W, height: H, channels: 3 } }).webp({ quality: 90 }).toFile(path.join(OUT, 'room-night-awake.webp'));
   await sharp(dayAwake, { raw: { width: W, height: H, channels: 3 } }).webp({ quality: 90 }).toFile(path.join(OUT, 'room-day-awake.webp'));
 
+  // 局部 1K 萨摩耶清醒补丁（308×216，与 2K 补丁 UV 完全对齐）
+  const patchRect = { left: 168, top: 528, width: 308, height: 216 };
+  await sharp(nightAwake, { raw: { width: W, height: H, channels: 3 } })
+    .extract(patchRect)
+    .webp({ quality: 88 })
+    .toFile(path.join(OUT, 'samoyed-night-awake.webp'));
+  await sharp(dayAwake, { raw: { width: W, height: H, channels: 3 } })
+    .extract(patchRect)
+    .webp({ quality: 88 })
+    .toFile(path.join(OUT, 'samoyed-day-awake.webp'));
+
   // 3. 深度图 + 窗玻璃遮罩
   const depth = await raw(path.join(GEN, 'room-depth.jpg'), 1);
   const win = Buffer.alloc(W * H);
