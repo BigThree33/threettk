@@ -1,0 +1,1298 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>开场加载动画方案预览 · Threeee33's Room</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --font-sans: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+        --font-serif: 'Noto Serif SC', Georgia, serif;
+        --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+        --bg-night: #0d0a0f;
+        --amber-200: #ffe9be;
+        --amber-300: #f9d594;
+        --amber-400: #f3bc6c;
+        --amber-500: #e59d45;
+        --cream: #fbf6ec;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg-night);
+        color: var(--cream);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+      }
+
+      /* ================= 底层真实 2K 书房窗景舞台（与线上 1:1 对齐） ================= */
+
+      .stage-root {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        background: #0d0a0f;
+      }
+
+      .scene-shell {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transform: scale(1.028);
+        filter: brightness(0.76);
+        transition:
+          transform 1.15s cubic-bezier(0.22, 1, 0.36, 1),
+          filter 1.05s cubic-bezier(0.22, 1, 0.36, 1);
+        will-change: transform, filter;
+      }
+
+      .scene-shell.is-revealed {
+        transform: scale(1);
+        filter: brightness(1);
+      }
+
+      .rig-box {
+        position: relative;
+        width: max(100vw, 177.7778vh);
+        height: max(100vh, 56.25vw);
+        flex-shrink: 0;
+      }
+
+      .room-bg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: fill;
+        transform: scale(0.86);
+        filter: brightness(0.78);
+      }
+
+      .curtain-clip {
+        position: absolute;
+        left: 29.8%;
+        right: 29.8%;
+        top: 22.8%;
+        bottom: 22.6%;
+        overflow: hidden;
+        z-index: 2;
+      }
+
+      .real-slit-glow {
+        position: absolute;
+        left: 50%;
+        top: 0;
+        bottom: 0;
+        width: 20%;
+        transform: translateX(-50%);
+        background: radial-gradient(
+          ellipse at center,
+          rgba(255, 206, 120, 0.44) 0%,
+          rgba(255, 190, 96, 0.14) 50%,
+          rgba(255, 190, 96, 0) 76%
+        );
+        mix-blend-mode: screen;
+        z-index: 3;
+      }
+
+      .curtain-l,
+      .curtain-r {
+        position: absolute;
+        top: 0;
+        width: 56%;
+        height: 100%;
+        filter: drop-shadow(0 6px 14px rgba(12, 8, 6, 0.34));
+      }
+
+      .curtain-l {
+        left: 0;
+        transform: translateX(-17%);
+      }
+
+      .curtain-r {
+        right: 0;
+        transform: translateX(17%);
+      }
+
+      .curtain-l img,
+      .curtain-r img {
+        width: 100%;
+        height: 100%;
+        display: block;
+        object-fit: fill;
+      }
+
+      .curtain-r img {
+        transform: scaleX(-1);
+      }
+
+      .window-frame {
+        position: relative;
+        z-index: 4;
+        width: 100%;
+        height: 100%;
+        display: block;
+        object-fit: fill;
+      }
+
+      .outer-vine-l,
+      .outer-vine-r {
+        position: fixed;
+        top: -2%;
+        z-index: 5;
+        pointer-events: none;
+        filter: blur(2.4px) brightness(0.42);
+      }
+
+      .outer-vine-l {
+        left: -2%;
+        width: clamp(210px, 25vw, 400px);
+      }
+
+      .outer-vine-r {
+        right: -2%;
+        width: clamp(210px, 25vw, 400px);
+      }
+
+      /* 真实开场标题 HUD（揭示后轻柔浮现） */
+      .real-intro-hud {
+        position: fixed;
+        inset: 0;
+        z-index: 8;
+        pointer-events: none;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        padding: 44px 24px 104px;
+        opacity: 0;
+        transform: translateY(8px);
+        transition:
+          opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.12s,
+          transform 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.12s;
+      }
+
+      .real-intro-hud.is-revealed {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      .real-kicker {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        letter-spacing: 0.24em;
+        color: rgba(250, 224, 174, 0.88);
+        background: rgba(16, 12, 10, 0.56);
+        border: 1px solid rgba(255, 224, 174, 0.25);
+        padding: 4px 14px;
+        border-radius: 999px;
+        backdrop-filter: blur(10px);
+      }
+
+      .real-headline {
+        margin: 12px 0 0;
+        font-family: var(--font-serif);
+        font-size: clamp(24px, 3vw, 40px);
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        color: #fff8ea;
+        text-shadow: 0 4px 24px rgba(0, 0, 0, 0.62);
+        text-align: center;
+      }
+
+      .real-sub {
+        margin: 0;
+        font-size: 13px;
+        color: rgba(251, 242, 225, 0.85);
+        text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
+      }
+
+      /* ================= 通用开场加载幕布层 ================= */
+
+      .loader-curtain {
+        position: fixed;
+        inset: 0;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at 50% 48%, #171117 0%, #0d0a0f 62%, #070508 100%);
+        opacity: 1;
+        pointer-events: auto;
+        transition:
+          opacity 0.95s cubic-bezier(0.22, 1, 0.36, 1),
+          visibility 0.95s;
+      }
+
+      .loader-curtain.is-day {
+        background: radial-gradient(circle at 50% 48%, #1f1916 0%, #130f0d 62%, #0a0807 100%);
+      }
+
+      .loader-curtain.is-exiting {
+        opacity: 0;
+        pointer-events: none;
+        visibility: hidden;
+      }
+
+      /* 胶片微粒质感层 */
+      .loader-grain {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        opacity: 0.055;
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+        mix-blend-mode: overlay;
+      }
+
+      .loader-rig-overlay {
+        position: relative;
+        width: max(100vw, 177.7778vh);
+        height: max(100vh, 56.25vw);
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .loader-panel {
+        position: absolute;
+        inset: 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .loader-panel.is-active {
+        display: flex;
+      }
+
+      /* 共享克制文案区 */
+      .editorial-meta {
+        position: fixed;
+        left: 50%;
+        bottom: 132px;
+        transform: translateX(-50%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        z-index: 6;
+        text-align: center;
+        transition:
+          opacity 0.55s ease,
+          transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      .loader-curtain.is-exiting .editorial-meta {
+        opacity: 0;
+        transform: translateX(-50%) translateY(10px);
+      }
+
+      .meta-kicker {
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        letter-spacing: 0.32em;
+        color: rgba(249, 213, 148, 0.62);
+        text-transform: uppercase;
+      }
+
+      .meta-whisper {
+        font-family: var(--font-serif);
+        font-size: 14.5px;
+        letter-spacing: 0.16em;
+        color: rgba(251, 246, 236, 0.86);
+        font-weight: 500;
+      }
+
+      .meta-hairline {
+        position: relative;
+        width: 120px;
+        height: 1px;
+        background: rgba(249, 213, 148, 0.16);
+        overflow: hidden;
+        margin-top: 2px;
+      }
+
+      .meta-hairline-fill {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 100%;
+        transform-origin: left center;
+        transform: scaleX(var(--p, 0));
+        background: linear-gradient(90deg, rgba(243, 188, 108, 0.3), #ffe5ab);
+      }
+
+      /* ================= 方案 A：暗夜亮灯 · 一线窗光 ================= */
+
+      .slit-stage {
+        position: absolute;
+        left: 29.8%;
+        right: 29.8%;
+        top: 22.8%;
+        bottom: 22.6%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+      }
+
+      /* 与真实窗帘缝 1:1 对应的中心竖光 */
+      .slit-core {
+        position: relative;
+        width: clamp(3px, 0.35vw, 6px);
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(
+          180deg,
+          rgba(255, 228, 168, 0) 0%,
+          rgba(255, 232, 178, 0.92) 18%,
+          rgba(255, 243, 210, 1) 50%,
+          rgba(255, 228, 168, 0.9) 82%,
+          rgba(255, 228, 168, 0) 100%
+        );
+        transform: scaleY(calc(0.18 + var(--p, 0) * 0.82)) scaleX(calc(0.6 + var(--p, 0) * 0.9));
+        opacity: calc(0.18 + var(--p, 0) * 0.82);
+        box-shadow:
+          0 0 calc(10px + var(--p, 0) * 28px) rgba(255, 210, 130, 0.78),
+          0 0 calc(26px + var(--p, 0) * 70px) rgba(235, 162, 74, 0.45);
+        transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      .slit-bloom {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 34%;
+        height: 112%;
+        transform: translate(-50%, -50%) scale(calc(0.55 + var(--p, 0) * 0.58));
+        background: radial-gradient(
+          ellipse at center,
+          rgba(255, 215, 138, 0.36) 0%,
+          rgba(232, 157, 69, 0.16) 36%,
+          rgba(196, 118, 45, 0.04) 64%,
+          rgba(0, 0, 0, 0) 80%
+        );
+        opacity: calc(0.12 + var(--p, 0) * 0.88);
+        filter: blur(8px);
+      }
+
+      /* 窗缝内微尘光粒 */
+      .slit-motes {
+        position: absolute;
+        inset: 6% 42%;
+        overflow: hidden;
+        opacity: calc(var(--p, 0) * 0.9);
+      }
+
+      .mote {
+        position: absolute;
+        width: 2.5px;
+        height: 2.5px;
+        border-radius: 50%;
+        background: #ffe8b6;
+        box-shadow: 0 0 6px rgba(255, 224, 154, 0.9);
+        animation: moteDrift 4.4s ease-in-out infinite;
+      }
+
+      .mote.m1 { left: 48%; top: 72%; animation-delay: 0s; }
+      .mote.m2 { left: 53%; top: 58%; animation-delay: -1.4s; width: 2px; height: 2px; }
+      .mote.m3 { left: 46%; top: 41%; animation-delay: -2.7s; width: 3px; height: 3px; opacity: 0.7; }
+      .mote.m4 { left: 52%; top: 28%; animation-delay: -3.5s; width: 2px; height: 2px; }
+
+      @keyframes moteDrift {
+        0%, 100% { transform: translate(0, 0); opacity: 0.15; }
+        50% { transform: translate(3px, -18px); opacity: 0.95; }
+      }
+
+      /* 亮灯揭示瞬间的暖光绽放 */
+      .loader-curtain.is-blooming .slit-core {
+        transform: scaleY(1.04) scaleX(4.8);
+        opacity: 0.95;
+      }
+
+      .loader-curtain.is-blooming .slit-bloom {
+        transform: translate(-50%, -50%) scale(2.15);
+        opacity: 0.65;
+        transition:
+          transform 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+          opacity 0.85s ease;
+      }
+
+      /* ================= 方案 B：黑胶微转 · 黄铜落针 ================= */
+
+      .vinyl-wrap {
+        position: relative;
+        width: 236px;
+        height: 236px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transform: translateY(-24px);
+        transition:
+          transform 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+          opacity 0.75s ease;
+      }
+
+      .loader-curtain.is-blooming .vinyl-wrap {
+        transform: translateY(-24px) scale(1.09);
+        opacity: 0;
+      }
+
+      .vinyl-ambient {
+        position: absolute;
+        inset: -38px;
+        border-radius: 50%;
+        background: radial-gradient(
+          circle,
+          rgba(243, 188, 108, 0.18) 0%,
+          rgba(229, 157, 69, 0.06) 48%,
+          rgba(0, 0, 0, 0) 74%
+        );
+        opacity: calc(0.35 + var(--p, 0) * 0.65);
+        filter: blur(6px);
+      }
+
+      .vinyl-svg {
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
+
+      .vinyl-grooves {
+        transform-origin: 118px 118px;
+        animation: vinylSpin 9s linear infinite;
+      }
+
+      @keyframes vinylSpin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+      }
+
+      .vinyl-arm {
+        transform-origin: 204px 44px;
+        transform: rotate(0deg);
+        transition: transform 0.62s cubic-bezier(0.34, 1.32, 0.64, 1);
+      }
+
+      .vinyl-arm.is-dropped {
+        transform: rotate(17deg);
+      }
+
+      .vinyl-ripple {
+        position: absolute;
+        inset: 14px;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 224, 162, 0.55);
+        opacity: 0;
+        transform: scale(0.92);
+        pointer-events: none;
+      }
+
+      .loader-curtain.is-blooming .vinyl-ripple {
+        animation: rippleOut 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+
+      @keyframes rippleOut {
+        0% { opacity: 0.75; transform: scale(0.95); }
+        100% { opacity: 0; transform: scale(1.65); }
+      }
+
+      /* ================= 方案 C：手绘窗格 · 一笔成框 ================= */
+
+      .sketch-svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        transition:
+          opacity 0.85s ease,
+          filter 0.85s ease;
+      }
+
+      .loader-curtain.is-blooming .sketch-svg {
+        opacity: 0;
+        filter: blur(2.5px);
+      }
+
+      .sketch-line {
+        fill: none;
+        stroke: rgba(249, 221, 168, 0.66);
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .sketch-line.is-accent {
+        stroke: rgba(255, 228, 174, 0.9);
+      }
+
+      .sketch-line.is-soft {
+        stroke: rgba(249, 213, 148, 0.34);
+      }
+
+      .sketch-pane-glow {
+        position: absolute;
+        left: 29.8%;
+        right: 29.8%;
+        top: 22.8%;
+        bottom: 22.6%;
+        background: radial-gradient(
+          ellipse at 50% 50%,
+          rgba(255, 206, 126, 0.24) 0%,
+          rgba(229, 157, 69, 0.08) 46%,
+          rgba(0, 0, 0, 0) 76%
+        );
+        opacity: calc(max(0, (var(--p, 0) - 0.35) / 0.65));
+        transition: opacity 0.6s ease;
+      }
+
+      /* ================= 方案 A+B 融合：留声暖窗 ================= */
+
+      .hybrid-ab-vinyl {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        width: 136px;
+        height: 136px;
+        transform: translate(-50%, -56%);
+        z-index: 4;
+        transition:
+          transform 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+          opacity 0.7s ease;
+      }
+
+      .loader-curtain.is-blooming .hybrid-ab-vinyl {
+        transform: translate(-50%, -56%) scale(1.16);
+        opacity: 0;
+      }
+
+      .hybrid-ab-badge {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(16, 12, 16, 0.84) 55%, rgba(16, 12, 16, 0.35) 100%);
+        backdrop-filter: blur(4px);
+      }
+
+      /* ================= 底部策展控制台（仅供预览切换） ================= */
+
+      .curator-bar {
+        position: fixed;
+        left: 50%;
+        bottom: 20px;
+        transform: translateX(-50%);
+        z-index: 40;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 12px;
+        border-radius: 18px;
+        background: rgba(15, 11, 14, 0.84);
+        border: 1px solid rgba(249, 213, 148, 0.24);
+        backdrop-filter: blur(18px);
+        box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+        max-width: calc(100vw - 24px);
+        flex-wrap: wrap;
+        justify-content: center;
+        transition:
+          opacity 0.3s ease,
+          transform 0.3s ease;
+      }
+
+      .curator-bar.is-hidden {
+        opacity: 0;
+        pointer-events: none;
+        transform: translateX(-50%) translateY(16px);
+      }
+
+      .curator-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .curator-sep {
+        width: 1px;
+        height: 20px;
+        background: rgba(249, 213, 148, 0.18);
+      }
+
+      .c-btn {
+        appearance: none;
+        border: 1px solid transparent;
+        background: transparent;
+        color: rgba(251, 246, 236, 0.74);
+        font-family: var(--font-sans);
+        font-size: 12px;
+        font-weight: 500;
+        padding: 6px 11px;
+        border-radius: 11px;
+        cursor: pointer;
+        transition:
+          background 0.2s ease,
+          color 0.2s ease,
+          border-color 0.2s ease;
+        white-space: nowrap;
+      }
+
+      .c-btn:hover {
+        color: #fff8ea;
+        background: rgba(255, 224, 174, 0.1);
+      }
+
+      .c-btn.is-outline {
+        border-color: rgba(249, 213, 148, 0.28);
+        color: #fbe3b6;
+      }
+
+      .c-btn.is-outline:hover {
+        background: rgba(249, 213, 148, 0.16);
+      }
+
+      .c-btn.is-active,
+      .c-btn.is-outline.is-active {
+        color: #1a120c;
+        background: linear-gradient(135deg, #fbe0a9, #e8a750);
+        border-color: transparent;
+        font-weight: 600;
+      }
+
+      .c-tag {
+        font-family: var(--font-mono);
+        font-size: 10px;
+        opacity: 0.75;
+        margin-right: 4px;
+      }
+
+      /* 左上角当前方案解说卡 */
+      .info-badge {
+        position: fixed;
+        top: 18px;
+        left: 20px;
+        z-index: 40;
+        padding: 10px 15px;
+        border-radius: 14px;
+        background: rgba(15, 11, 14, 0.78);
+        border: 1px solid rgba(249, 213, 148, 0.2);
+        backdrop-filter: blur(14px);
+        max-width: 340px;
+        transition: opacity 0.3s ease;
+      }
+
+      .info-badge.is-hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .info-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        color: #ffe7b8;
+      }
+
+      .info-desc {
+        margin: 4px 0 0;
+        font-size: 11.5px;
+        line-height: 1.55;
+        color: rgba(251, 246, 236, 0.72);
+      }
+
+      .info-shortcut {
+        position: fixed;
+        top: 18px;
+        right: 20px;
+        z-index: 40;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: rgba(249, 213, 148, 0.68);
+        background: rgba(15, 11, 14, 0.68);
+        border: 1px solid rgba(249, 213, 148, 0.16);
+        padding: 6px 12px;
+        border-radius: 999px;
+        backdrop-filter: blur(12px);
+      }
+
+      .info-shortcut kbd {
+        color: #ffe6b2;
+        font-family: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 底层真实 2K 书房开场舞台（用于呈现 1:1 真实无痕转场） -->
+    <div class="stage-root">
+      <div id="sceneShell" class="scene-shell">
+        <div class="rig-box">
+          <img id="roomBgImg" class="room-bg" src="/assets/v3/2k/room-night.webp" alt="" />
+          <div class="curtain-clip">
+            <div class="real-slit-glow"></div>
+            <div class="curtain-l">
+              <img src="/assets/v3/2k/curtain-left.webp" alt="" />
+            </div>
+            <div class="curtain-r">
+              <img src="/assets/v3/2k/curtain-left.webp" alt="" />
+            </div>
+          </div>
+          <img class="window-frame" src="/assets/v3/2k/window-frame.webp" alt="" />
+        </div>
+        <img class="outer-vine-l" src="/assets/v3/2k/foliage-left.webp" alt="" />
+        <img class="outer-vine-r" src="/assets/v3/2k/foliage-right.webp" alt="" />
+      </div>
+
+      <div id="realHud" class="real-intro-hud">
+        <div style="display:flex;flex-direction:column;align-items:center;">
+          <span class="real-kicker">LIVING STUDY · EDITION III</span>
+          <h1 class="real-headline">拉开窗帘，走进这间活着的书房</h1>
+        </div>
+        <p class="real-sub">向下滚动或按住画面向两侧拉开窗帘</p>
+      </div>
+    </div>
+
+    <!-- 开场加载幕布层 -->
+    <div id="loaderCurtain" class="loader-curtain" style="--p: 0">
+      <div class="loader-grain"></div>
+
+      <div class="loader-rig-overlay">
+        <!-- ========== 方案 A：暗夜亮灯 · 一线窗光 ========== -->
+        <div class="loader-panel is-active" data-demo="a">
+          <div class="slit-stage">
+            <div class="slit-bloom"></div>
+            <div class="slit-core"></div>
+            <div class="slit-motes">
+              <span class="mote m1"></span>
+              <span class="mote m2"></span>
+              <span class="mote m3"></span>
+              <span class="mote m4"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========== 方案 B：黑胶微转 · 黄铜落针 ========== -->
+        <div class="loader-panel" data-demo="b">
+          <div class="vinyl-wrap">
+            <div class="vinyl-ambient"></div>
+            <div class="vinyl-ripple"></div>
+            <svg class="vinyl-svg" viewBox="0 0 236 236" aria-hidden="true">
+              <defs>
+                <linearGradient id="brassGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#ffe7b5" />
+                  <stop offset="55%" stop-color="#e5a756" />
+                  <stop offset="100%" stop-color="#9e6728" />
+                </linearGradient>
+              </defs>
+              <!-- 外缘静态底环 -->
+              <circle cx="118" cy="118" r="102" fill="rgba(12,9,13,0.72)" stroke="rgba(249,213,148,0.14)" stroke-width="1" />
+              <!-- 进度细金弧 -->
+              <circle
+                id="vinylArcB"
+                cx="118"
+                cy="118"
+                r="102"
+                fill="none"
+                stroke="url(#brassGrad)"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                transform="rotate(-90 118 118)"
+                stroke-dasharray="640.88"
+                stroke-dashoffset="640.88"
+              />
+              <!-- 慢转黑胶同心细纹 -->
+              <g class="vinyl-grooves">
+                <circle cx="118" cy="118" r="90" fill="none" stroke="rgba(249,213,148,0.18)" stroke-width="0.7" stroke-dasharray="140 18 76 14 210 20" />
+                <circle cx="118" cy="118" r="78" fill="none" stroke="rgba(249,213,148,0.13)" stroke-width="0.65" stroke-dasharray="90 24 180 16" />
+                <circle cx="118" cy="118" r="66" fill="none" stroke="rgba(249,213,148,0.16)" stroke-width="0.65" stroke-dasharray="120 14 90 22" />
+                <circle cx="118" cy="118" r="54" fill="none" stroke="rgba(249,213,148,0.11)" stroke-width="0.6" stroke-dasharray="64 16 110 18" />
+                <!-- 唱片高光折痕 -->
+                <path d="M 118 32 A 86 86 0 0 1 178 58" fill="none" stroke="rgba(255,235,190,0.22)" stroke-width="1.2" stroke-linecap="round" />
+                <path d="M 118 204 A 86 86 0 0 1 58 178" fill="none" stroke="rgba(255,235,190,0.18)" stroke-width="1.2" stroke-linecap="round" />
+              </g>
+              <!-- 中心标贴 -->
+              <circle cx="118" cy="118" r="34" fill="#181214" stroke="rgba(243,188,108,0.48)" stroke-width="1" />
+              <circle cx="118" cy="118" r="28" fill="none" stroke="rgba(243,188,108,0.18)" stroke-width="0.6" />
+              <text x="118" y="108" text-anchor="middle" fill="rgba(249,213,148,0.75)" font-family="JetBrains Mono, monospace" font-size="6.8" letter-spacing="1.6">SIDE A</text>
+              <text x="118" y="132" text-anchor="middle" fill="rgba(251,246,236,0.58)" font-family="JetBrains Mono, monospace" font-size="6.4" letter-spacing="1">33⅓ RPM</text>
+              <!-- 中心黄铜轴 -->
+              <circle cx="118" cy="118" r="4.2" fill="url(#brassGrad)" />
+              <circle cx="118" cy="118" r="1.4" fill="#151013" />
+
+              <!-- 黄铜唱臂（完成瞬间轻落） -->
+              <g id="vinylArmB" class="vinyl-arm">
+                <circle cx="204" cy="44" r="9.5" fill="#1a1312" stroke="url(#brassGrad)" stroke-width="1.2" />
+                <circle cx="204" cy="44" r="3.2" fill="url(#brassGrad)" />
+                <path d="M 204 44 L 204 118 L 194 136" fill="none" stroke="url(#brassGrad)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+                <rect x="188.5" y="134" width="7" height="12" rx="1.6" transform="rotate(24 192 140)" fill="#241914" stroke="#f6cf8a" stroke-width="1" />
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <!-- ========== 方案 C：手绘窗格 · 一笔成框（16:9 精准对齐真图） ========== -->
+        <div class="loader-panel" data-demo="c">
+          <div class="sketch-pane-glow"></div>
+          <svg class="sketch-svg" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
+            <!-- 外层木窗框轮廓（与 window-frame.webp 外框比例对齐） -->
+            <path
+              class="sketch-line sketch-draw-c"
+              data-delay="0"
+              data-span="0.58"
+              stroke-width="1.5"
+              d="M 248 24 L 1352 24 L 1352 802 L 248 802 Z"
+            />
+            <!-- 窗台木板线条 -->
+            <path
+              class="sketch-line sketch-draw-c is-soft"
+              data-delay="0.16"
+              data-span="0.5"
+              stroke-width="1.2"
+              d="M 208 802 L 1392 802 M 222 832 L 1378 832"
+            />
+            <!-- 内层窗洞框（精准贴合 29.8%..70.2% × 22.8%..77.4%） -->
+            <path
+              class="sketch-line sketch-draw-c is-accent"
+              data-delay="0.12"
+              data-span="0.58"
+              stroke-width="1.6"
+              d="M 477 205 L 1123 205 L 1123 697 L 477 697 Z"
+            />
+            <!-- 四角木榫斜接细线 -->
+            <path
+              class="sketch-line sketch-draw-c is-soft"
+              data-delay="0.34"
+              data-span="0.38"
+              stroke-width="1"
+              d="M 248 24 L 477 205 M 1352 24 L 1123 205 M 248 802 L 477 697 M 1352 802 L 1123 697"
+            />
+            <!-- 窗帘垂褶与中缝极简笔触 -->
+            <path
+              class="sketch-line sketch-draw-c is-soft"
+              data-delay="0.42"
+              data-span="0.46"
+              stroke-width="1.15"
+              d="M 786 208 C 783 370, 785 535, 786 694 M 814 208 C 817 370, 815 535, 814 694 M 558 210 C 553 380, 550 530, 548 694 M 652 210 C 655 390, 650 540, 646 694 M 1042 210 C 1047 380, 1050 530, 1052 694 M 948 210 C 945 390, 950 540, 954 694"
+            />
+            <!-- 左上与右上极轻手绘藤蔓弧线 -->
+            <path
+              class="sketch-line sketch-draw-c is-soft"
+              data-delay="0.52"
+              data-span="0.42"
+              stroke-width="1.05"
+              d="M 412 162 C 455 185, 515 206, 588 198 M 1188 162 C 1145 185, 1085 206, 1012 198"
+            />
+          </svg>
+        </div>
+
+        <!-- ========== 方案 A+C 融合（主推）：墨线生光 ========== -->
+        <div class="loader-panel" data-demo="ac">
+          <div class="slit-stage">
+            <div class="slit-bloom" style="opacity: calc(max(0, (var(--p, 0) - 0.28) / 0.72) * 0.92)"></div>
+            <div
+              class="slit-core"
+              style="
+                transform: scaleY(calc(max(0, (var(--p, 0) - 0.22) / 0.78))) scaleX(calc(0.55 + var(--p, 0) * 0.85));
+                opacity: calc(max(0, (var(--p, 0) - 0.22) / 0.78));
+              "
+            ></div>
+            <div class="slit-motes" style="opacity: calc(max(0, (var(--p, 0) - 0.45) / 0.55) * 0.9)">
+              <span class="mote m1"></span>
+              <span class="mote m2"></span>
+              <span class="mote m3"></span>
+            </div>
+          </div>
+          <svg class="sketch-svg" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
+            <!-- 精简克制版窗框线稿（不喧宾夺主，衬托中央暖光） -->
+            <path
+              class="sketch-line sketch-draw-ac is-soft"
+              data-delay="0"
+              data-span="0.52"
+              stroke-width="1.25"
+              d="M 248 24 L 1352 24 L 1352 802 L 248 802 Z"
+            />
+            <path
+              class="sketch-line sketch-draw-ac is-accent"
+              data-delay="0.08"
+              data-span="0.52"
+              stroke-width="1.5"
+              d="M 477 205 L 1123 205 L 1123 697 L 477 697 Z"
+            />
+            <path
+              class="sketch-line sketch-draw-ac is-soft"
+              data-delay="0.22"
+              data-span="0.45"
+              stroke-width="1.1"
+              d="M 212 802 L 1388 802 M 248 24 L 477 205 M 1352 24 L 1123 205 M 248 802 L 477 697 M 1352 802 L 1123 697"
+            />
+            <!-- 中缝两侧轻轻一笔窗帘边线 -->
+            <path
+              class="sketch-line sketch-draw-ac is-soft"
+              data-delay="0.32"
+              data-span="0.42"
+              stroke-width="1.1"
+              d="M 784 208 C 782 375, 783 530, 784 694 M 816 208 C 818 375, 817 530, 816 694"
+            />
+          </svg>
+        </div>
+
+        <!-- ========== 方案 A+B 融合：留声暖窗 ========== -->
+        <div class="loader-panel" data-demo="ab">
+          <!-- 背景柔和暖光缝 -->
+          <div class="slit-stage">
+            <div class="slit-bloom" style="opacity: calc(0.18 + var(--p, 0) * 0.68)"></div>
+            <div class="slit-core" style="opacity: calc(0.22 + var(--p, 0) * 0.64)"></div>
+          </div>
+          <!-- 前景一枚精致小巧的黄铜黑胶徽章 -->
+          <div class="hybrid-ab-vinyl">
+            <div class="hybrid-ab-badge"></div>
+            <div class="vinyl-ripple" style="inset: 4px"></div>
+            <svg class="vinyl-svg" viewBox="0 0 136 136" style="position:relative;z-index:2" aria-hidden="true">
+              <defs>
+                <linearGradient id="brassGrad2" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#ffebb9" />
+                  <stop offset="55%" stop-color="#e5a756" />
+                  <stop offset="100%" stop-color="#a56c29" />
+                </linearGradient>
+              </defs>
+              <circle cx="68" cy="68" r="58" fill="none" stroke="rgba(249,213,148,0.16)" stroke-width="1" />
+              <circle
+                id="vinylArcAB"
+                cx="68"
+                cy="68"
+                r="58"
+                fill="none"
+                stroke="url(#brassGrad2)"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                transform="rotate(-90 68 68)"
+                stroke-dasharray="364.42"
+                stroke-dashoffset="364.42"
+              />
+              <g class="vinyl-grooves" style="transform-origin: 68px 68px">
+                <circle cx="68" cy="68" r="49" fill="none" stroke="rgba(249,213,148,0.22)" stroke-width="0.7" stroke-dasharray="84 14 50 12 96 14" />
+                <circle cx="68" cy="68" r="40" fill="none" stroke="rgba(249,213,148,0.15)" stroke-width="0.65" stroke-dasharray="56 16 82 14" />
+                <circle cx="68" cy="68" r="31" fill="none" stroke="rgba(249,213,148,0.18)" stroke-width="0.6" stroke-dasharray="48 12 66 14" />
+              </g>
+              <circle cx="68" cy="68" r="18" fill="#171113" stroke="rgba(243,188,108,0.52)" stroke-width="1" />
+              <text x="68" y="66" text-anchor="middle" fill="rgba(255,232,184,0.85)" font-family="JetBrains Mono, monospace" font-size="6.2" letter-spacing="1">III</text>
+              <circle cx="68" cy="73.5" r="2.2" fill="url(#brassGrad2)" />
+              <!-- 微型唱臂 -->
+              <g id="vinylArmAB" class="vinyl-arm" style="transform-origin: 118px 24px">
+                <circle cx="118" cy="24" r="5.5" fill="#1a1312" stroke="url(#brassGrad2)" stroke-width="1.1" />
+                <path d="M 118 24 L 118 68 L 112 79" fill="none" stroke="url(#brassGrad2)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- 底部共享克制编辑感文案 -->
+      <div class="editorial-meta">
+        <span class="meta-kicker">LIVING STUDY · EDITION III</span>
+        <span id="metaWhisper" class="meta-whisper">雨夜，书房的灯正为你亮起</span>
+        <div class="meta-hairline">
+          <div class="meta-hairline-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 左上角方案说明卡 -->
+    <aside id="infoBadge" class="info-badge">
+      <div id="infoTitle" class="info-title">方案 A · 一线窗光（The Warm Slit）</div>
+      <p id="infoDesc" class="info-desc">
+        中央琥珀光隙与真实窗帘缝 1:1 重合。加载完成瞬间，暖光自然晕开照亮木窗与亚麻帘，零割裂感。
+      </p>
+    </aside>
+
+    <div class="info-shortcut">
+      快捷键：<kbd>1–5</kbd> 切方案 · <kbd>Space</kbd> 重播 · <kbd>P</kbd> 定格欣赏 · <kbd>H</kbd> 隐藏控件
+    </div>
+
+    <!-- 底部交互控制台 -->
+    <nav id="curatorBar" class="curator-bar" aria-label="开场动画方案切换">
+      <div class="curator-group">
+        <button class="c-btn is-active" data-pick="a"><span class="c-tag">A</span>一线窗光</button>
+        <button class="c-btn" data-pick="b"><span class="c-tag">B</span>黑胶落针</button>
+        <button class="c-btn" data-pick="c"><span class="c-tag">C</span>手绘窗格</button>
+        <button class="c-btn" data-pick="ac"><span class="c-tag">A+C</span>墨线生光 ★</button>
+        <button class="c-btn" data-pick="ab"><span class="c-tag">A+B</span>留声暖窗</button>
+      </div>
+
+      <span class="curator-sep"></span>
+
+      <div class="curator-group">
+        <button id="btnReplay" class="c-btn is-outline">↻ 重播</button>
+        <button id="btnHold" class="c-btn is-outline" title="暂停在加载中（72%），方便细看细节">⏸ 定格细看</button>
+      </div>
+
+      <span class="curator-sep"></span>
+
+      <div class="curator-group">
+        <button class="c-btn" data-speed="900">0.9s</button>
+        <button class="c-btn is-active" data-speed="1800">1.8s</button>
+        <button class="c-btn" data-speed="3400">3.4s</button>
+      </div>
+
+      <span class="curator-sep"></span>
+
+      <div class="curator-group">
+        <button id="btnPhase" class="c-btn is-outline">🌙 雨夜</button>
+      </div>
+    </nav>
+
+    <script>
+      const DEMO_META = {
+        a: {
+          title: '方案 A · 一线窗光（The Warm Slit）',
+          desc: '中央琥珀光隙与真实窗帘缝 1:1 空间重合。加载推进时如黄铜台灯缓缓旋亮，就绪瞬间暖光绽开，直接照亮整面 2K 木窗与窗帘。',
+          whisperNight: '雨夜，书房的灯正为你亮起',
+          whisperDay: '清晨，窗帘后透进一缕暖光',
+        },
+        b: {
+          title: '方案 B · 黑胶微转 · 黄铜落针（Vinyl & Brass）',
+          desc: '极细 SVG 同心唱纹阻尼慢转，外缘 1.5px 琥珀弧线替代数字进度条。100% 瞬间黄铜唱臂轻落，泛起一圈暖金涟漪后揭示书房。',
+          whisperNight: '放下唱针，进入雨夜书房',
+          whisperDay: '晨光微落，放一张黑胶再进屋',
+        },
+        c: {
+          title: '方案 C · 手绘窗格 · 一笔成框（Architectural Sketch）',
+          desc: '16:9 坐标与真实 window-frame.webp 逐像素对齐，暖米色墨线一笔勾勒窗框、窗台与帘褶，闭合后窗内泛光、线稿化作厚涂油画。',
+          whisperNight: '正在落笔勾勒窗外的夜色',
+          whisperDay: '一笔成窗，推开清晨的书房',
+        },
+        ac: {
+          title: '方案 A+C 融合 · 墨线生光（推荐组合）',
+          desc: '前半段以极克制的建筑线稿轻描木窗轮廓，后半段中央窗缝亮起温暖琥珀光晕与浮尘，就绪瞬间墨线融进木纹、光隙无缝接管真实窗缝。',
+          whisperNight: '墨线成窗，灯火正为你亮起',
+          whisperDay: '窗格初成，晨光正透帘而出',
+        },
+        ab: {
+          title: '方案 A+B 融合 · 留声暖窗（Nocturne Slit & Vinyl）',
+          desc: '背景保留书房窗缝的一道纵深暖光，前景居中置入一枚精致黄铜黑胶徽章；就绪时唱臂轻落、光晕舒展，兼具空间感与音乐仪式的温度。',
+          whisperNight: '窗缝漏出暖光，唱片正待落针',
+          whisperDay: '微风拂帘，旋律即将响起',
+        },
+      };
+
+      const curtainEl = document.getElementById('loaderCurtain');
+      const sceneShellEl = document.getElementById('sceneShell');
+      const realHudEl = document.getElementById('realHud');
+      const roomBgImg = document.getElementById('roomBgImg');
+      const metaWhisperEl = document.getElementById('metaWhisper');
+      const infoTitleEl = document.getElementById('infoTitle');
+      const infoDescEl = document.getElementById('infoDesc');
+      const infoBadgeEl = document.getElementById('infoBadge');
+      const curatorBarEl = document.getElementById('curatorBar');
+      const btnHold = document.getElementById('btnHold');
+      const btnPhase = document.getElementById('btnPhase');
+
+      const vinylArcB = document.getElementById('vinylArcB');
+      const vinylArmB = document.getElementById('vinylArmB');
+      const vinylArcAB = document.getElementById('vinylArcAB');
+      const vinylArmAB = document.getElementById('vinylArmAB');
+
+      const sketchPathsC = Array.from(document.querySelectorAll('.sketch-draw-c'));
+      const sketchPathsAC = Array.from(document.querySelectorAll('.sketch-draw-ac'));
+
+      // 预先测量所有 SVG 路径长度，驱动丝滑的 stroke-dashoffset 绘线
+      [...sketchPathsC, ...sketchPathsAC].forEach((p) => {
+        const len = p.getTotalLength();
+        p.dataset.len = String(len);
+        p.style.strokeDasharray = `${len} ${len}`;
+        p.style.strokeDashoffset = `${len}`;
+      });
+
+      let activeDemo = 'a';
+      let durationMs = 1800;
+      let phase = 'night';
+      let holdMode = false;
+      let rafId = 0;
+      let bloomTimer = 0;
+      let exitTimer = 0;
+
+      function easeOutCubic(t) {
+        return 1 - Math.pow(1 - t, 3);
+      }
+
+      function applyProgress(p) {
+        curtainEl.style.setProperty('--p', p.toFixed(4));
+
+        // 方案 B 圆弧
+        const lenB = 640.88;
+        vinylArcB.style.strokeDashoffset = String(lenB * (1 - p));
+
+        // 方案 A+B 圆弧
+        const lenAB = 364.42;
+        vinylArcAB.style.strokeDashoffset = String(lenAB * (1 - p));
+
+        // 方案 C & A+C 描边进度
+        const updatePaths = (list) => {
+          list.forEach((el) => {
+            const len = parseFloat(el.dataset.len || '1000');
+            const delay = parseFloat(el.dataset.delay || '0');
+            const span = parseFloat(el.dataset.span || '0.6');
+            const local = Math.max(0, Math.min(1, (p - delay) / span));
+            const eased = easeOutCubic(local);
+            el.style.strokeDashoffset = String(len * (1 - eased));
+          });
+        };
+        updatePaths(sketchPathsC);
+        updatePaths(sketchPathsAC);
+      }
+
+      function stopTimers() {
+        cancelAnimationFrame(rafId);
+        clearTimeout(bloomTimer);
+        clearTimeout(exitTimer);
+      }
+
+      function updateCopy() {
+        const info = DEMO_META[activeDemo];
+        infoTitleEl.textContent = info.title;
+        infoDescEl.textContent = info.desc;
+        metaWhisperEl.textContent = phase === 'day' ? info.whisperDay : info.whisperNight;
+      }
+
+      function runDemo() {
+        stopTimers();
+
+        document.querySelectorAll('.loader-panel').forEach((el) => {
+          el.classList.toggle('is-active', el.dataset.demo === activeDemo);
+        });
+
+        updateCopy();
+
+        // 重置幕布与底层舞台到加载初始状态
+        curtainEl.classList.remove('is-blooming', 'is-exiting');
+        curtainEl.classList.toggle('is-day', phase === 'day');
+        sceneShellEl.classList.remove('is-revealed');
+        realHudEl.classList.remove('is-revealed');
+        vinylArmB.classList.remove('is-dropped');
+        vinylArmAB.classList.remove('is-dropped');
+
+        if (holdMode) {
+          applyProgress(0.76);
+          return;
+        }
+
+        applyProgress(0);
+        const start = performance.now();
+
+        const tick = (now) => {
+          const raw = Math.min(1, (now - start) / durationMs);
+          // 模拟真实加载曲线：前快、中稳、尾段平滑到位
+          const p = raw < 0.82 ? easeOutCubic(raw / 0.82) * 0.88 : 0.88 + ((raw - 0.82) / 0.18) * 0.12;
+          applyProgress(p);
+
+          if (raw < 1) {
+            rafId = requestAnimationFrame(tick);
+          } else {
+            // 100%：触发方案专属完成仪式（落针 / 光隙绽放 / 墨线融化）
+            vinylArmB.classList.add('is-dropped');
+            vinylArmAB.classList.add('is-dropped');
+
+            const bloomDelay = activeDemo === 'b' || activeDemo === 'ab' ? 280 : 120;
+            bloomTimer = setTimeout(() => {
+              curtainEl.classList.add('is-blooming');
+              sceneShellEl.classList.add('is-revealed');
+              exitTimer = setTimeout(() => {
+                curtainEl.classList.add('is-exiting');
+                realHudEl.classList.add('is-revealed');
+              }, 240);
+            }, bloomDelay);
+          }
+        };
+
+        rafId = requestAnimationFrame(tick);
+      }
+
+      // 绑定控件
+      document.querySelectorAll('[data-pick]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeDemo = btn.dataset.pick;
+          document.querySelectorAll('[data-pick]').forEach((b) => b.classList.toggle('is-active', b === btn));
+          runDemo();
+        });
+      });
+
+      document.querySelectorAll('[data-speed]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          durationMs = parseInt(btn.dataset.speed, 10);
+          holdMode = false;
+          btnHold.classList.remove('is-active');
+          document.querySelectorAll('[data-speed]').forEach((b) => b.classList.toggle('is-active', b === btn));
+          runDemo();
+        });
+      });
+
+      document.getElementById('btnReplay').addEventListener('click', () => {
+        holdMode = false;
+        btnHold.classList.remove('is-active');
+        runDemo();
+      });
+
+      btnHold.addEventListener('click', () => {
+        holdMode = !holdMode;
+        btnHold.classList.toggle('is-active', holdMode);
+        btnHold.textContent = holdMode ? '▶ 继续播放' : '⏸ 定格细看';
+        runDemo();
+      });
+
+      btnPhase.addEventListener('click', () => {
+        phase = phase === 'night' ? 'day' : 'night';
+        btnPhase.textContent = phase === 'night' ? '🌙 雨夜' : '☀️ 清晨';
+        roomBgImg.src = phase === 'night' ? '/assets/v3/2k/room-night.webp' : '/assets/v3/2k/room-day.webp';
+        runDemo();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          holdMode = false;
+          btnHold.classList.remove('is-active');
+          btnHold.textContent = '⏸ 定格细看';
+          runDemo();
+        } else if (e.key === 'p' || e.key === 'P') {
+          btnHold.click();
+        } else if (e.key === 'h' || e.key === 'H') {
+          curatorBarEl.classList.toggle('is-hidden');
+          infoBadgeEl.classList.toggle('is-hidden');
+        } else if (['1', '2', '3', '4', '5'].includes(e.key)) {
+          const map = ['a', 'b', 'c', 'ac', 'ab'];
+          const pick = map[parseInt(e.key, 10) - 1];
+          document.querySelector(`[data-pick="${pick}"]`)?.click();
+        }
+      });
+
+      // 首次启动
+      runDemo();
+    </script>
+  </body>
+</html>
